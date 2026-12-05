@@ -75,6 +75,16 @@ class BookingClient(BaseClient):
     def cancel(self, booking_id: str, at: datetime | None = None) -> requests.Response:
         return self.post(f"/bookings/{booking_id}/cancel", headers=mock_now(at))
 
+    def modify_travel_date(
+        self,
+        booking_id: str,
+        new_item_id: str,
+        expected_unit_price: float,
+        at: datetime | None = None,
+    ) -> requests.Response:
+        body = {"new_item_id": new_item_id, "expected_unit_price": expected_unit_price}
+        return self.patch(f"/bookings/{booking_id}/travel-date", json=body, headers=mock_now(at))
+
     # ---------------------------------------------------------------- wallet view
     def wallet(self) -> requests.Response:
         return self.get("/wallet")

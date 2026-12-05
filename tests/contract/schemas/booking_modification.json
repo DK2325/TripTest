@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/booking_modification.json",
+  "title": "Travel-date change result",
+  "type": "object",
+  "properties": {
+    "booking": {
+      "$ref": "booking_booking.json"
+    },
+    "previous_item_id": {
+      "type": "string"
+    },
+    "previous_travel_start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "previous_total": {
+      "type": "number",
+      "minimum": 0
+    },
+    "new_total": {
+      "type": "number",
+      "minimum": 0
+    },
+    "fare_difference": {
+      "type": "number"
+    },
+    "wallet_action": {
+      "enum": [
+        "CHARGED",
+        "REFUNDED",
+        "NONE"
+      ]
+    }
+  },
+  "required": [
+    "booking",
+    "previous_item_id",
+    "previous_travel_start",
+    "previous_total",
+    "new_total",
+    "fare_difference",
+    "wallet_action"
+  ],
+  "additionalProperties": false
+}
