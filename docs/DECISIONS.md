@@ -146,3 +146,19 @@ payment fails, only the new seats are released and the customer still holds the 
 reverse order (release first) could leave the customer with no seat at all if the new flight
 filled up in between. The wallet reference `{id}:MOD{n}` makes the money step idempotent, and
 moving to the current flight is a no-op, so a client can safely retry the PATCH.
+
+### D26. UI flakiness fixed at the root, not with retries
+The first Selenium runs failed at random right after login: clicks on the search page did
+nothing. Screenshots showed no overlay. The cause was Chrome's password-manager and
+leak-detection bubble, which opens after a password form is submitted and swallows input
+(the demo password is on public breach lists). Adding waits or retries would have hidden it.
+The driver factory turns the password manager and leak detection off in the test profile.
+Other choices for stable UI tests: explicit waits only (implicit wait is 0, since mixing the
+two compounds timeouts), one browser per test, test data created through the API, and a
+session injected into localStorage for every test except the login tests themselves.
+
+### D27. Dates are set through React's value setter
+`<input type="date">` accepts typed text in the OS locale's order (mm/dd/yyyy on one machine,
+dd/mm/yyyy on another), so `send_keys` is not portable between developer laptops and CI. The
+base page sets the value with the native `HTMLInputElement` setter and dispatches an `input`
+event, which React's `onChange` receives exactly as if the user had picked the date.
