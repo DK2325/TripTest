@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "SUPPLIER_INTERNAL_ERROR",
+    "message": "Injected supplier failure",
+    "details": null
+  }
+}

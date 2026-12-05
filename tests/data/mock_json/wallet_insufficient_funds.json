@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "INSUFFICIENT_FUNDS",
+    "message": "Wallet balance is too low for this booking",
+    "details": {
+      "balance": 23600.0,
+      "required": 999999.0
+    }
+  }
+}

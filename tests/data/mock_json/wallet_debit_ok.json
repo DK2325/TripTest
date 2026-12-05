@@ -1,0 +1,11 @@
+{
+  "id": 31,
+  "agent_id": "AGTMOCK0001",
+  "type": "DEBIT",
+  "amount": 26400.0,
+  "balance_after": 23600.0,
+  "reference": "TCMOCK0001",
+  "booking_ref": "TCMOCK0001",
+  "description": "Booking TCMOCK0001 (flight)",
+  "created_at": "2026-12-05T11:47:18.352478Z"
+}

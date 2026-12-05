@@ -1,0 +1,12 @@
+{
+  "type": "hotel",
+  "item_id": "HT-DXB-02",
+  "expected_unit_price": 11200.0,
+  "check_in": "2026-12-20",
+  "check_out": "2026-12-23",
+  "rooms": 1,
+  "passengers": [
+    {"type": "adult", "first_name": "Vikram", "last_name": "Singh", "date_of_birth": "1985-01-30", "passport_number": "Z4821930", "nationality": "IN"},
+    {"type": "adult", "first_name": "Neha", "last_name": "Singh", "date_of_birth": "1987-06-14", "passport_number": "Z4821931", "nationality": "IN"}
+  ]
+}

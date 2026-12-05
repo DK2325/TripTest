@@ -1,0 +1,26 @@
+{
+  "item_id": "FL-TF4F5066818",
+  "kind": "flight",
+  "unit_price": 13200.0,
+  "currency": "INR",
+  "available": false,
+  "units_available": 0,
+  "quoted_at": "2026-12-05T11:47:18.073160Z",
+  "item": {
+    "id": "FL-TF4F5066818",
+    "kind": "flight",
+    "flight_no": "MK-101",
+    "airline": "MockAir",
+    "origin": "DEL",
+    "destination": "DXB",
+    "origin_tz": "Asia/Kolkata",
+    "destination_tz": "Asia/Dubai",
+    "depart_at": "2027-01-15T17:00:00Z",
+    "arrive_at": "2027-01-15T20:45:00Z",
+    "duration_minutes": 225,
+    "price": 13200.0,
+    "currency": "INR",
+    "seats_available": 0,
+    "international": true
+  }
+}

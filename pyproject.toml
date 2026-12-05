@@ -17,6 +17,9 @@ ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 testpaths = ["tests"]
 pythonpath = [".", "services"]
 addopts = "-ra --strict-markers"
+log_level = "INFO"
+timeout = 120
+xfail_strict = true
 markers = [
     "smoke: fast critical-path checks (< 30s total)",
     "regression: full regression suite",

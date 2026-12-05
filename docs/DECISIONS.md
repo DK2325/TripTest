@@ -76,3 +76,25 @@ an agent per test. A production system would use argon2/bcrypt with a higher wor
 ### D14. One Docker image for the three Python services
 Same base, same dependencies; compose selects the app with `command`. One build, smaller
 disk footprint, identical runtime for every service.
+
+## Test framework
+
+### D15. Clients return raw responses
+API clients never raise on 4xx/5xx; they return `requests.Response`. Negative tests are half
+the suite, and a client that throws would force `pytest.raises` around every one of them.
+`assert_status` / `assert_error` give one-line assertions with the body in the failure message.
+
+### D16. A fresh agent per test instead of shared seed users
+Each money-moving test creates its own agent through the admin hook (~0.1 s). Balances,
+ledgers and booking histories are then exact (`balance == initial - total`), and tests can
+run in any order and in parallel. Seeded demo agents are used only for read-only searches.
+
+### D17. Unique random routes for test inventory
+Searches on seeded routes (DEL-BOM) see every booking any parallel test makes. Tests that
+count or page results create flights on a random route such as `QXZ-KPT`, so the result set
+belongs to that test alone.
+
+### D18. `catches` marker as the link between tests and seeded bugs
+`@pytest.mark.catches("BUG-04")` is copied into junit properties. `tools/bug_hunt_report.py`
+reads a BUG_MODE=true run and proves which bugs were caught. The matrix in
+BUG_DETECTION_MATRIX.md is generated from evidence, not maintained by hand.

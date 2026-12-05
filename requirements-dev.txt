@@ -1,0 +1,14 @@
+# Test framework + tooling. Includes the service requirements so unit tests can import app code.
+-r services/requirements.txt
+pytest==8.4.2
+pytest-xdist==3.8.0
+pytest-mock==3.15.1
+pytest-rerunfailures==16.0.1
+pytest-timeout==2.4.0
+allure-pytest==2.15.0
+requests==2.32.5
+Faker==37.8.0
+jsonschema==4.25.1
+python-dotenv==1.1.1
+selenium==4.38.0
+ruff==0.14.0

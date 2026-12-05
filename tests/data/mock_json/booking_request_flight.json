@@ -1,0 +1,10 @@
+{
+  "type": "flight",
+  "item_id": "FL-IJ201-20261215",
+  "expected_unit_price": 4944.0,
+  "passengers": [
+    {"type": "adult", "first_name": "Asha", "last_name": "Rao", "date_of_birth": "1990-04-12", "passport_number": null, "nationality": "IN"},
+    {"type": "child", "first_name": "Kabir", "last_name": "Rao", "date_of_birth": "2018-09-03", "passport_number": null, "nationality": "IN"},
+    {"type": "infant", "first_name": "Mira", "last_name": "Rao", "date_of_birth": "2026-02-20", "passport_number": null, "nationality": "IN"}
+  ]
+}

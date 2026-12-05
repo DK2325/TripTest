@@ -1,0 +1,14 @@
+{
+  "id": "HT-DXB-01",
+  "kind": "hotel",
+  "name": "Marina Pearl Hotel",
+  "city": "DXB",
+  "city_name": "Dubai",
+  "country": "AE",
+  "timezone": "Asia/Dubai",
+  "stars": 5,
+  "price_per_night": 18500.0,
+  "currency": "INR",
+  "rooms_available": 400,
+  "international": true
+}
