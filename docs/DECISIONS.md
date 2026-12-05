@@ -1,0 +1,78 @@
+# Design decisions
+
+Each entry: the decision, the alternatives, and why.
+
+## System under test
+
+### D1. One MySQL server, one database per service
+Each service owns its schema (`booking_db`, `wallet_db`, `supplier_db`) and only reaches the
+others over HTTP. A separate MySQL container per service would be truer to production but
+triples memory use for no extra test value. The data-ownership rule is what matters for
+testing: DB tests must verify each service's own tables, and contract tests cover the HTTP seams.
+
+### D2. Booking order: quote → reserve → debit → confirm, with compensation
+Reserving inventory before charging means a sold-out failure never touches money. If the
+debit then fails (insufficient funds, wallet down) the seat is released and the pending row
+deleted. The reverse order (charge first) would need refunds on every sold-out race, which
+is worse for the agent and harder to reason about.
+
+### D3. Idempotency: unique `(agent_id, idempotency_key)` + request fingerprint
+The booking row is inserted as `PENDING` and committed *before* calling the supplier, so a
+concurrent retry hits the unique constraint instead of racing. A retry returns the stored
+booking with `200` and `Idempotent-Replayed: true`. The same key with a different body is a
+client bug and returns `422 IDEMPOTENCY_KEY_REUSED` (the Stripe convention). The wallet adds
+a second layer: ledger rows are unique on `(agent, type, reference)`, so even a buggy caller
+cannot debit the same booking twice with the same reference.
+
+### D4. Fare change is a 409 the client must acknowledge
+The client sends `expected_unit_price` (what the agent saw). If the supplier re-prices, the
+API answers `409 FARE_CHANGED` with old and new price and the new total; the portal shows a
+confirmation dialog and resubmits with the new price. This keeps the server stateless (no
+"held quote" table) and makes the agent's consent explicit in the request itself.
+
+### D5. Refund policy boundaries
+"100% if >72h, 50% if 24–72h, 0% if <24h" leaves exactly-72h and exactly-24h ambiguous.
+Decision: both boundaries belong to the 50% band (strictly more than 72h for a full refund;
+24h itself still earns 50%). This was written down before the tests so the boundary tests
+have an unambiguous oracle.
+
+### D6. IDOR returns 404, not 403
+A 403 confirms the booking exists, which lets an attacker enumerate valid ids. 404 reveals nothing.
+
+### D7. Test hooks behind `TEST_HOOKS=true`
+Admin endpoints (create agent, create flight, set supplier behaviour) and the `X-Mock-Now`
+clock header exist only when the flag is on. They make tests fast and independent: every
+test creates its own agent and inventory instead of sharing seed data. In production the
+flag is off and the routes are not even mounted.
+
+### D8. Per-request clock (`X-Mock-Now`) instead of a global fake clock
+Refund boundary tests need "exactly 72h before departure". A global clock endpoint would break
+parallel runs (one worker's time travel affects another's). A header scoped to one request is
+parallel-safe and needs no cleanup.
+
+### D9. Scoped supplier failure injection
+Behaviour rules are keyed by item id, route, city or `*`. A test that breaks "its" flight does
+not disturb other xdist workers. `*` (global) exists for manual demos and for the JMeter
+slow-supplier run, which runs alone.
+
+### D10. Supplier responses validated on the consumer side
+booking-service parses supplier JSON into pydantic models. Malformed JSON or a missing field
+becomes `502 SUPPLIER_BAD_RESPONSE` rather than an unhandled 500 halfway through a booking.
+Timeouts map to `504 SUPPLIER_TIMEOUT`, supplier 5xx to `502 SUPPLIER_ERROR`.
+
+### D11. Hotel inventory is a single room count, not per night
+Real hotel inventory is per date. A per-night calendar adds a lot of code and no new testing
+technique, so hotels keep one `rooms_available` counter. Listed as a known limitation.
+
+### D12. Money as `Decimal`, JSON as numbers
+Arithmetic is `Decimal` with `ROUND_HALF_UP` to 2 dp; MySQL stores `DECIMAL(12,2)`. JSON
+uses plain numbers because every consumer (Postman, JMeter, the portal) handles them natively.
+Totals are computed on the server only, never trusted from the client.
+
+### D13. PBKDF2 from the standard library for passwords
+No extra native dependency, and fast enough at 100k iterations for a test suite that creates
+an agent per test. A production system would use argon2/bcrypt with a higher work factor.
+
+### D14. One Docker image for the three Python services
+Same base, same dependencies; compose selects the app with `command`. One build, smaller
+disk footprint, identical runtime for every service.

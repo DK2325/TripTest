@@ -30,3 +30,6 @@ markers = [
     "edge: edge cases and failure injection",
     "catches(bug_id): seeded bug this test is designed to catch",
 ]
+
+[tool.ruff.lint.isort]
+known-first-party = ["common", "booking_service", "wallet_service", "supplier_service", "tests", "tools"]

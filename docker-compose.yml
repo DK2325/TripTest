@@ -1,0 +1,90 @@
+name: triptest
+
+# Every value has a default, so `docker compose up` works without a .env file.
+x-service-env: &service-env
+  TEST_HOOKS: ${TEST_HOOKS:-true}
+  BUG_MODE: ${BUG_MODE:-false}
+  BUGS: ${BUGS:-}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+x-python-service: &python-service
+  build: ./services
+  image: triptest-services:local
+  restart: unless-stopped
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 30
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_USER: ${MYSQL_USER:-travel}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-travelpass}
+    command: ["--innodb-buffer-pool-size=256M", "--max-connections=400"]
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      <<: *healthcheck
+
+  supplier-service:
+    <<: *python-service
+    command: ["uvicorn", "supplier_service.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment:
+      <<: *service-env
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-travel}:${MYSQL_PASSWORD:-travelpass}@mysql:3306/supplier_db
+      SUPPLIER_API_KEY: ${SUPPLIER_API_KEY:-supplier-dev-key}
+    ports:
+      - "8003:8003"
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      <<: *healthcheck
+
+  wallet-service:
+    <<: *python-service
+    command: ["uvicorn", "wallet_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      <<: *service-env
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-travel}:${MYSQL_PASSWORD:-travelpass}@mysql:3306/wallet_db
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-internal-dev-token}
+    ports:
+      - "8002:8002"
+    depends_on:
+      mysql: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      <<: *healthcheck
+
+  booking-service:
+    <<: *python-service
+    command: ["uvicorn", "booking_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      <<: *service-env
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-travel}:${MYSQL_PASSWORD:-travelpass}@mysql:3306/booking_db
+      JWT_SECRET: ${JWT_SECRET:-change-me-local-only}
+      SUPPLIER_URL: http://supplier-service:8003
+      SUPPLIER_API_KEY: ${SUPPLIER_API_KEY:-supplier-dev-key}
+      SUPPLIER_TIMEOUT_SECONDS: ${SUPPLIER_TIMEOUT_SECONDS:-3}
+      WALLET_URL: http://wallet-service:8002
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-internal-dev-token}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-admin-dev-token}
+    ports:
+      - "8001:8001"
+    depends_on:
+      supplier-service: { condition: service_healthy }
+      wallet-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      <<: *healthcheck
+
+volumes:
+  mysql-data:
