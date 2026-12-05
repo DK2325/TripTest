@@ -1,5 +1,10 @@
-# TripTest task runner. On Windows run from Git Bash with GNU make
-# (`winget install ezwinports.make`) or copy the command under each target.
+# TripTest task runner. Works with GNU make from bash (Linux, macOS, Git Bash) and from
+# PowerShell or cmd on Windows, where make runs recipes through cmd.exe. To stay portable:
+#   - environment for a recipe is set with target-specific `export`, never `VAR=x command`;
+#   - recipes use only commands that exist in both shells (python, docker, npm, cd, &&);
+#   - options go on the command line, which make exports to recipes in every shell:
+#       make up-bugs BUGS=BUG-03      make test-ui HEADLESS=false      make test-api XDIST=
+# Activate the virtualenv first so `python` is the project's interpreter (see README).
 
 PY      ?= python
 PYTEST  ?= $(PY) -m pytest
@@ -10,18 +15,20 @@ ALLURE  ?= --alluredir=$(REPORTS)/allure-results
 
 .PHONY: help up up-bugs down clean seed logs ps install lint format \
         test-unit test-smoke test-api test-db test-edge test-contract test-ui \
-        test-regression test-all test-bughunt bug-report newman \
-        perf-load perf-spike perf-soak perf-slow allure ai-testgen openapi
+        test-regression test-all test-bughunt newman \
+        perf-load perf-spike perf-soak perf-slow perf-smoke allure ai-testgen openapi
 
 help:  ## list targets
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "%-16s %s\n", $$1, $$2}'
+	@$(PY) tools/make_help.py $(MAKEFILE_LIST)
 
 # ---------------------------------------------------------------- environment
+up: export BUG_MODE = false
 up:  ## build and start the stack (clean build)
-	BUG_MODE=false $(COMPOSE) up -d --build --wait
+	$(COMPOSE) up -d --build --wait
 
-up-bugs:  ## start the stack with all seeded bugs switched on
-	BUG_MODE=true $(COMPOSE) up -d --build --wait
+up-bugs: export BUG_MODE = true
+up-bugs:  ## start the stack with seeded bugs on (all, or BUGS=BUG-03,BUG-07)
+	$(COMPOSE) up -d --build --wait
 
 down:  ## stop the stack
 	$(COMPOSE) down
@@ -37,7 +44,7 @@ seed:  ## reset agents, wallets and inventory to seed data
 logs:  ## follow service logs
 	$(COMPOSE) logs -f --tail=100
 
-ps:
+ps:  ## show container status
 	$(COMPOSE) ps
 
 install:  ## install test-framework dependencies
@@ -46,7 +53,7 @@ install:  ## install test-framework dependencies
 lint:  ## ruff lint + format check
 	$(PY) -m ruff check . && $(PY) -m ruff format --check .
 
-format:
+format:  ## fix lint and format
 	$(PY) -m ruff check . --fix && $(PY) -m ruff format .
 
 # ---------------------------------------------------------------- test suites
@@ -56,19 +63,19 @@ test-unit:  ## unit tests (no services needed)
 test-smoke:  ## critical path, < 30s
 	$(PYTEST) -m smoke $(XDIST) $(ALLURE)
 
-test-api:
+test-api:  ## API tests (excluding edge cases)
 	$(PYTEST) -m "api and not edge" $(XDIST) $(ALLURE)
 
-test-db:
+test-db:  ## MySQL row verification
 	$(PYTEST) -m db $(XDIST) $(ALLURE)
 
-test-edge:
+test-edge:  ## failure injection, boundaries, races, IDOR, time zones
 	$(PYTEST) -m edge $(XDIST) $(ALLURE)
 
-test-contract:
+test-contract:  ## JSON-schema contracts
 	$(PYTEST) -m contract $(XDIST) $(ALLURE)
 
-test-ui:  ## Selenium; HEADLESS=false to watch
+test-ui:  ## Selenium (make test-ui HEADLESS=false to watch)
 	$(PYTEST) -m ui --reruns 1 --reruns-delay 1 $(ALLURE)
 
 test-regression:  ## everything except UI
@@ -84,16 +91,16 @@ newman:  ## Postman collection via Newman (+ htmlextra report)
 	cd postman && npm ci --silent && npm run test:local
 
 # ---------------------------------------------------------------- performance
-perf-load:
+perf-load:  ## JMeter: 20 agents for 2 minutes
 	$(PY) performance/run_jmeter.py load
 
-perf-spike:
+perf-spike:  ## JMeter: 5 agents, +60 for 30 s
 	$(PY) performance/run_jmeter.py spike
 
-perf-soak:
+perf-soak:  ## JMeter: 10 agents for 10 minutes
 	$(PY) performance/run_jmeter.py soak
 
-perf-slow:
+perf-slow:  ## JMeter: supplier 1 s slower
 	$(PY) performance/run_jmeter.py slow_supplier
 
 perf-smoke:  ## 20-second JMeter run: proves the plan works

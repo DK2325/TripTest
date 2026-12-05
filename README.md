@@ -29,18 +29,52 @@ flowchart LR
 
 ## Run it in three commands
 
-Requires Docker, Python 3.12 and (for Selenium) Chrome.
+Requires Docker, Python 3.12 and (for Selenium) Chrome. Create the virtualenv once
+(`python -m venv .venv`) and activate it in every new terminal.
 
 ```bash
 docker compose up -d --build --wait            # MySQL, 3 services, portal on http://localhost:3000
-pip install -r requirements-dev.txt
-HEADLESS=true python -m pytest -n auto         # all 514 tests, ~1 min
+pip install -r requirements-dev.txt            # inside the activated .venv
+python -m pytest -n auto                       # all 514 tests, ~1 min
 ```
 
-Then: `make test-bughunt` after `make up-bugs` to watch the suite catch the seeded bugs,
-`cd postman && npm ci && npm run test:local` for Newman, `python performance/run_jmeter.py load`
-for JMeter. `make help` lists every target. On Windows without `make`, each target is a plain
-command in the `Makefile`. Demo login: `riya@skyways.example.com` / `Travel@123`.
+Locally the 18 UI tests open visible Chrome windows (`tests/config/local.env` has
+`HEADLESS=false`); an environment variable overrides it: `HEADLESS=true` in bash,
+`$env:HEADLESS = "true"` in PowerShell, or `make test-ui HEADLESS=true`. CI always runs headless.
+Demo login: `riya@skyways.example.com` / `Travel@123`.
+
+### Windows
+
+**PowerShell**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1     # once per terminal; if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+docker compose up -d --build --wait
+pip install -r requirements-dev.txt
+python -m pytest -n auto
+$env:BUG_MODE = "true"; docker compose up -d --wait; Remove-Item Env:BUG_MODE   # bug build without make
+```
+
+**Git Bash**
+```bash
+python -m venv .venv
+source .venv/Scripts/activate    # note: Scripts, not bin
+docker compose up -d --build --wait && pip install -r requirements-dev.txt && python -m pytest -n auto
+```
+
+### make targets
+
+`make help` lists them all. The Makefile works from bash, Git Bash, PowerShell and cmd: GNU
+make on Windows comes from `winget install ezwinports.make` (or MinGW's `mingw32-make`).
+Pass options as make arguments rather than shell variables, so they work in every shell:
+
+```bash
+make up                           # clean build          make up-bugs            # all ten bugs on
+make up-bugs BUGS=BUG-03          # one bug              make test-bughunt       # expect 10/10 caught
+make test-ui HEADLESS=false       # watch the browser    make newman  /  make perf-load
+```
+
+Without make, each target is one plain command in the `Makefile`.
 
 ## Results
 
