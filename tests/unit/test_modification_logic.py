@@ -194,7 +194,7 @@ def test_different_route_is_rejected(harness: Harness, booked) -> None:
     with pytest.raises(APIError) as excinfo:
         change(harness, booked, FARE)
     assert error_of(excinfo) == (422, "VALIDATION_ERROR")
-    assert excinfo.value.details["field"] == "new_item_id"
+    assert excinfo.value.details[0]["field"] == "new_item_id"
     harness.supplier.reserve.assert_not_called()
 
 

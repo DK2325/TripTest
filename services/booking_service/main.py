@@ -3,7 +3,7 @@
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 
-from booking_service import seed
+from booking_service import migrations, seed
 from booking_service.config import settings
 from booking_service.deps import SessionFactory, engine
 from booking_service.models import Agent, Base
@@ -16,6 +16,7 @@ from common.web import create_app
 def _startup() -> None:
     wait_for_database(engine)
     Base.metadata.create_all(engine)
+    migrations.apply(engine)
     with SessionFactory() as session:
         if not session.scalar(select(func.count()).select_from(Agent)):
             seed.reset(session)

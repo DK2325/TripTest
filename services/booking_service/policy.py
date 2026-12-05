@@ -10,13 +10,14 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from booking_service.schemas import PassengerIn, PassengerType
 from common.bugs import Bug, is_active
-from common.errors import validation_error
+from common.errors import APIError, validation_error
 
 MAX_SEATED_PASSENGERS = 9
 INFANT_FARE_RATIO = Decimal("0.10")
 MAX_STAY_NIGHTS = 30
 FULL_REFUND_AFTER = timedelta(hours=72)
 HALF_REFUND_FROM = timedelta(hours=24)
+CHANGE_CUTOFF = timedelta(hours=24)
 REFUND_POLICY_TEXT = "100% if more than 72h before travel, 50% between 24h and 72h, 0% under 24h"
 
 
@@ -128,6 +129,16 @@ def flight_total(unit_price: Decimal, counts: PassengerCounts) -> Decimal:
 
 def hotel_total(unit_price: Decimal, nights: int, rooms: int) -> Decimal:
     return money(unit_price * nights * rooms)
+
+
+def validate_change_window(travel_start: datetime, now: datetime) -> None:
+    """Date changes close 24h before departure; exactly 24h is still allowed."""
+    if travel_start - now < CHANGE_CUTOFF:
+        raise APIError(
+            422,
+            "MODIFICATION_WINDOW_CLOSED",
+            "Travel dates can only be changed up to 24 hours before departure",
+        )
 
 
 def refund_percentage(travel_start: datetime, now: datetime) -> int:

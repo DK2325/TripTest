@@ -192,6 +192,7 @@ class BookingOut(BookingSummary):
     agent_id: str
     unit_price: float
     quantity: int
+    modification_count: int
     passengers: list[PassengerOut]
 
     @classmethod
@@ -201,6 +202,7 @@ class BookingOut(BookingSummary):
             agent_id=booking.agent_id,
             unit_price=float(booking.unit_price),
             quantity=booking.quantity,
+            modification_count=booking.modification_count or 0,
             passengers=[PassengerOut.of(p) for p in booking.passengers],
         )
 
@@ -221,6 +223,21 @@ def _summary_fields(booking: Booking) -> dict[str, Any]:
         "created_at": utc(booking.created_at),
         "cancelled_at": utc(booking.cancelled_at),
     }
+
+
+class TravelDateChange(BaseModel):
+    new_item_id: str = Field(min_length=3, max_length=40)
+    expected_unit_price: float = Field(gt=0)
+
+
+class ModificationOut(BaseModel):
+    booking: BookingOut
+    previous_item_id: str
+    previous_travel_start: datetime
+    previous_total: float
+    new_total: float
+    fare_difference: float
+    wallet_action: Literal["CHARGED", "REFUNDED", "NONE"]
 
 
 class BookingPage(Page):

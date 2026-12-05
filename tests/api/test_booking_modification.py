@@ -253,7 +253,7 @@ def test_different_route_is_rejected(booked_flight: BookedTrip, flight_factory) 
         booked_flight.booking["id"], other["id"], other["price"]
     )
     error = assert_error(response, 422, "VALIDATION_ERROR")
-    assert error["details"]["field"] == "new_item_id"
+    assert error["details"][0]["field"] == "new_item_id"
 
 
 @allure.story("R4 target already departed")
@@ -265,7 +265,7 @@ def test_target_that_has_departed_is_rejected(booked_flight: BookedTrip, same_ro
         booked_flight.booking["id"], target["id"], target["price"], at=at
     )
     error = assert_error(response, 422, "VALIDATION_ERROR")
-    assert error["details"]["field"] == "new_item_id"
+    assert error["details"][0]["field"] == "new_item_id"
 
 
 def second_birthday_between(first: date, later: date) -> date:

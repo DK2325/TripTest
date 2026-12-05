@@ -65,6 +65,7 @@ class Booking(Base):
     created_at: Mapped[datetime] = mapped_column(PreciseDateTime)
     updated_at: Mapped[datetime] = mapped_column(PreciseDateTime)
     cancelled_at: Mapped[datetime | None] = mapped_column(PreciseDateTime, nullable=True)
+    modification_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     passengers: Mapped[list["Passenger"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan", lazy="selectin"

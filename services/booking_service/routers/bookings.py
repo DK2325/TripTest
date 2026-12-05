@@ -11,8 +11,11 @@ from booking_service.schemas import (
     BookingOut,
     BookingPage,
     BookingSummary,
+    ModificationOut,
     RefundPreview,
+    TravelDateChange,
 )
+from booking_service.schemas import utc as utc_out
 from common.clock import request_now
 from common.errors import APIError
 
@@ -86,3 +89,23 @@ def cancel_booking(
     now: datetime = Depends(request_now),
 ) -> BookingOut:
     return BookingOut.of(service.cancel(agent.id, booking_id, now))
+
+
+@router.patch("/{booking_id}/travel-date", response_model=ModificationOut)
+def change_travel_date(
+    booking_id: str,
+    body: TravelDateChange,
+    agent: Agent = Depends(current_agent),
+    service: BookingService = Depends(get_booking_service),
+    now: datetime = Depends(request_now),
+) -> ModificationOut:
+    result = service.modify_travel_date(agent.id, booking_id, body, now)
+    return ModificationOut(
+        booking=BookingOut.of(result.booking),
+        previous_item_id=result.previous_item_id,
+        previous_travel_start=utc_out(result.previous_travel_start),
+        previous_total=float(result.previous_total),
+        new_total=float(result.new_total),
+        fare_difference=float(result.fare_difference),
+        wallet_action=result.wallet_action,
+    )
