@@ -13,7 +13,7 @@ import pytest
 from tests.core.assertions import assert_status
 from tests.core.timeutil import at_local, ist_today
 from tests.data.factories import flight_booking, unique_route
-from tests.ui.pages.pages import LoginPage
+from tests.ui.pages import LoginPage
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression, allure.feature("Agent portal (UI)")]
 

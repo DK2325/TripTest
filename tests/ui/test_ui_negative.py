@@ -9,7 +9,7 @@ import pytest
 from tests.core.assertions import assert_status
 from tests.core.timeutil import at_local, ist_today
 from tests.data.factories import flight_booking, unique_route
-from tests.ui.pages.pages import BookingsPage, LoginPage, SearchPage
+from tests.ui.pages import BookingsPage, LoginPage, SearchPage
 
 pytestmark = [
     pytest.mark.ui,

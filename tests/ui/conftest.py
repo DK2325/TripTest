@@ -21,7 +21,7 @@ from tests.core.actors import Agent
 from tests.core.assertions import assert_status
 from tests.core.config import TestConfig
 from tests.ui.driver import create_driver
-from tests.ui.pages.pages import LoginPage, SearchPage
+from tests.ui.pages import LoginPage, SearchPage
 
 ARTIFACT_DIR = Path(__file__).resolve().parents[2] / "reports" / "ui"
 

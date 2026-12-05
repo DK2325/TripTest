@@ -53,8 +53,11 @@ with real error payloads, timeouts and truncated JSON. An autouse fixture forces
 ## UI tests (`ui/`)
 - `driver.py`: Chrome factory (headless via `HEADLESS`, password manager and leak detection off,
   browser console captured).
-- `pages/`: one page object per screen; locators are `data-testid` only, waits are explicit,
-  and methods return the next page or plain data.
+- `pages/`: one module per page object (`login_page`, `search_page`, `booking_page`,
+  `bookings_page`, `refund_dialog`, `wallet_page`) on top of `base_page` and `portal_page`
+  (pages behind login, with the `nav_bar`). Locators are `data-testid` only, waits are
+  explicit, and methods return the next page or plain data. Import from the package:
+  `from tests.ui.pages import SearchPage`.
 - Tests create their data through the API and inject the session into localStorage, so only the
   login tests go through the login form.
 - On failure: screenshot, page source and browser console go to `reports/ui/` and Allure.
