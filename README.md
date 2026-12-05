@@ -1,5 +1,11 @@
 # TripTest
 
+[![CI](https://github.com/DK2325/TripTest/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DK2325/TripTest/actions/workflows/ci.yml)
+[![Regression](https://github.com/DK2325/TripTest/actions/workflows/regression.yml/badge.svg?branch=main)](https://github.com/DK2325/TripTest/actions/workflows/regression.yml)
+[![Bug hunt](https://github.com/DK2325/TripTest/actions/workflows/bug-hunt.yml/badge.svg)](https://github.com/DK2325/TripTest/actions/workflows/bug-hunt.yml)
+
+*Bug hunt runs the suite against the build with all ten seeded bugs on; it passes only when every bug is caught.*
+
 A B2B travel-booking platform built to be tested, and the test-automation framework that tests
 it. Travel agents search flights and hotels, book from a prepaid wallet, cancel for a
 policy-based refund and change travel dates. Three microservices, a React portal and MySQL
