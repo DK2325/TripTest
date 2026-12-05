@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { api, formatINR, formatLocal, newIdempotencyKey } from "../api.js";
+import { api, flightTotal, formatINR, formatLocal, newIdempotencyKey } from "../api.js";
 import { ErrorBanner, Modal } from "../components/States.jsx";
-
-const INFANT_FARE_RATIO = 0.1;
 
 function passengerSlots(type, search) {
   if (type === "hotel") {
@@ -19,9 +17,7 @@ function passengerSlots(type, search) {
 function estimatedTotal(type, item, slots, unitPrice) {
   if (type === "hotel") return (item.total_price / item.price_per_night) * unitPrice;
   const seated = slots.filter((t) => t !== "infant").length;
-  const infants = slots.length - seated;
-  const infantFare = Math.round(unitPrice * INFANT_FARE_RATIO * 100) / 100;
-  return unitPrice * seated + infantFare * infants;
+  return flightTotal(unitPrice, seated, slots.length - seated);
 }
 
 function PassengerFields({ index, pax, international, onChange }) {

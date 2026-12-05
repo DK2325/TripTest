@@ -7,6 +7,7 @@ journey. Import pages from here: `from tests.ui.pages import LoginPage, SearchPa
 from tests.ui.pages.base_page import BasePage
 from tests.ui.pages.booking_page import BookingPage
 from tests.ui.pages.bookings_page import BookingsPage
+from tests.ui.pages.change_date_page import ChangeDatePage, ChangeResult, FarePreview
 from tests.ui.pages.login_page import LoginPage
 from tests.ui.pages.nav_bar import NavBar
 from tests.ui.pages.portal_page import PortalPage
@@ -18,6 +19,9 @@ __all__ = [
     "BasePage",
     "BookingPage",
     "BookingsPage",
+    "ChangeDatePage",
+    "ChangeResult",
+    "FarePreview",
     "LoginPage",
     "NavBar",
     "PortalPage",

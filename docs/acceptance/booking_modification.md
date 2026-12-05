@@ -129,3 +129,4 @@ supplier exactly like a new booking.
 | AC-01..AC-14 | `tests/api/test_booking_modification.py` (black box, real services) |
 | R3, R5-R11 | `tests/unit/test_modification_logic.py` (mocked supplier and wallet) |
 | response shape | `tests/contract/schemas/booking_modification.json` |
+| portal flow (preview, charge, refund, invalid dates) | `tests/ui/test_change_travel_date.py` |

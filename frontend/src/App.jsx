@@ -5,6 +5,7 @@ import LoginPage from "./pages/LoginPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
 import BookingPage from "./pages/BookingPage.jsx";
 import BookingsPage from "./pages/BookingsPage.jsx";
+import ChangeDatePage from "./pages/ChangeDatePage.jsx";
 import WalletPage from "./pages/WalletPage.jsx";
 
 function NavBar({ agent, onLogout }) {
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/book" element={<BookingPage />} />
           <Route path="/bookings" element={<BookingsPage />} />
+          <Route path="/bookings/:bookingId/change-date" element={<ChangeDatePage />} />
           <Route path="/wallet" element={<WalletPage />} />
           <Route path="*" element={<Navigate to="/search" replace />} />
         </Routes>

@@ -1,7 +1,8 @@
 # frontend — agent portal
 
 React 18 + Vite. Pages: login, search (flights/hotels, sort, filter, pagination), booking form
-with the fare-change confirmation dialog, booking history with cancel + refund preview, wallet.
+with the fare-change confirmation dialog, booking history with cancel + refund preview, change travel date (fare difference shown
+before confirming), wallet.
 
 - Every interactive element has a `data-testid`; the Selenium page objects use nothing else.
 - Each page has explicit loading (`*-loading`), empty (`*-empty`) and error (`*-error`) states.

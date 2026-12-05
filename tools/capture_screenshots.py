@@ -87,7 +87,16 @@ def portal(driver: WebDriver) -> None:
     shot(driver, "portal-bookings-refund")
     driver.refresh()
 
-    bookings.wait_loaded().nav.go_to_wallet()
+    later = TRAVEL_DAY + timedelta(days=3)
+    options = client.search_flights(
+        origin=origin, destination=destination, departure_date=later.isoformat()
+    ).json()["items"]
+    change = bookings.wait_loaded().open_change_date(trip["id"])
+    change.search(later)
+    change.choose(next(f for f in options if f["price"] != red_eye["price"])["id"])
+    shot(driver, "portal-change-date")  # previewed, not confirmed
+
+    change.nav.go_to_wallet()
     shot(driver, "portal-wallet")
 
 

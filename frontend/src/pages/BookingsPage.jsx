@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, formatINR } from "../api.js";
 import { Empty, ErrorBanner, Loading, Modal } from "../components/States.jsx";
 
@@ -96,7 +97,7 @@ export default function BookingsPage() {
               <tr key={b.id} data-testid={`booking-row-${b.id}`}>
                 <td>{b.id}</td>
                 <td>{describe(b)}</td>
-                <td>{travelDate(b)}</td>
+                <td data-testid={`booking-date-${b.id}`}>{travelDate(b)}</td>
                 <td>{formatINR(b.total_amount)}</td>
                 <td>
                   <span className={`status status-${b.status.toLowerCase()}`} data-testid={`booking-status-${b.id}`}>
@@ -110,9 +111,20 @@ export default function BookingsPage() {
                 </td>
                 <td>
                   {b.status === "CONFIRMED" && (
-                    <button className="secondary" onClick={() => openCancel(b)} data-testid={`booking-cancel-${b.id}`}>
-                      Cancel
-                    </button>
+                    <div className="row-actions">
+                      {b.type === "flight" && (
+                        <Link
+                          className="button secondary"
+                          to={`/bookings/${b.id}/change-date`}
+                          data-testid={`booking-change-date-${b.id}`}
+                        >
+                          Change date
+                        </Link>
+                      )}
+                      <button className="secondary" onClick={() => openCancel(b)} data-testid={`booking-cancel-${b.id}`}>
+                        Cancel
+                      </button>
+                    </div>
                   )}
                 </td>
               </tr>

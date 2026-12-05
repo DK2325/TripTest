@@ -23,7 +23,7 @@ Open these tabs, in this order:
 ### 0:00-0:20 What it is
 > "TripTest is a B2B travel-booking system I built in order to test it: three microservices,
 > a React portal and MySQL. Agents book flights and hotels from a prepaid wallet. The
-> framework is the product: 514 pytest tests from unit up to UI, plus Postman, JMeter and CI."
+> framework is the product: 519 pytest tests from unit up to UI, plus Postman, JMeter and CI."
 
 *Show:* the README diagram. Point at the supplier-service: "this is a mock supplier I can make
 slow, broken or re-price on demand."

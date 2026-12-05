@@ -73,11 +73,29 @@ export const api = {
   createBooking: (body, idempotencyKey) =>
     request("POST", "/bookings", { body, headers: { "Idempotency-Key": idempotencyKey } }),
   listBookings: (query) => request("GET", "/bookings", { query }),
+  getBooking: (id) => request("GET", `/bookings/${id}`),
+  changeTravelDate: (id, newItemId, expectedUnitPrice) =>
+    request("PATCH", `/bookings/${id}/travel-date`, {
+      body: { new_item_id: newItemId, expected_unit_price: expectedUnitPrice },
+    }),
   refundPreview: (id) => request("GET", `/bookings/${id}/refund-preview`),
   cancelBooking: (id) => request("POST", `/bookings/${id}/cancel`),
   wallet: () => request("GET", "/wallet"),
   transactions: (query) => request("GET", "/wallet/transactions", { query }),
 };
+
+// Same pricing as booking-service (policy.flight_total): the unit fare for every seated
+// passenger plus 10% of it, rounded to the paisa, per infant. The server re-confirms the fare,
+// so this is only what the agent is shown before confirming.
+export const INFANT_FARE_RATIO = 0.1;
+
+export function flightTotal(unitPrice, seated, infants) {
+  const infantFare = Math.round(unitPrice * INFANT_FARE_RATIO * 100) / 100;
+  return Math.round((unitPrice * seated + infantFare * infants) * 100) / 100;
+}
+
+// Today in the agent's calendar (IST), which is what the server validates dates against.
+export const agentToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 export const formatINR = (value) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(value ?? 0);

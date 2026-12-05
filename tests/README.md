@@ -54,7 +54,7 @@ with real error payloads, timeouts and truncated JSON. An autouse fixture forces
 - `driver.py`: Chrome factory (headless via `HEADLESS`, password manager and leak detection off,
   browser console captured).
 - `pages/`: one module per page object (`login_page`, `search_page`, `booking_page`,
-  `bookings_page`, `refund_dialog`, `wallet_page`) on top of `base_page` and `portal_page`
+  `bookings_page`, `refund_dialog`, `change_date_page`, `wallet_page`) on top of `base_page` and `portal_page`
   (pages behind login, with the `nav_bar`). Locators are `data-testid` only, waits are
   explicit, and methods return the next page or plain data. Import from the package:
   `from tests.ui.pages import SearchPage`.

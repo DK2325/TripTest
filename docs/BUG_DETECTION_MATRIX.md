@@ -43,11 +43,12 @@ Which tests catch each seeded bug ([SEEDED_BUGS.md](SEEDED_BUGS.md)), proved two
   result or looks up a row goes through `first()` / `present()` in `tests/core/assertions.py`,
   so an empty search fails as an assertion ("expected at least 1 flight for DEL-DXB on
   2027-01-17 (total says 1), got 0") instead of an `IndexError` that Allure files as broken.
-  In bug mode Allure shows 63 failed, 0 broken.
+  In bug mode Allure shows 65 failed, 0 broken.
 - **Unit tests run with bugs off by design** (an autouse fixture forces `BUG_MODE=false`). One
   unit test switches BUG-04 on deliberately to document what the bug does.
-- **UI with bugs on**: 9 of 18 UI tests fail (journey, pagination, fare change, red-eye
-  badge, and the flows that depend on finding a single search result). The UI suite is not part
+- **UI with bugs on**: 11 of 23 UI tests fail (journey, pagination, fare change, red-eye
+  badge, and the flows that depend on finding a single search result, including both date
+  changes: BUG-09 drops the only flight on the new date). The UI suite is not part
   of the bug-hunt verdict, because UI tests are not the cheapest place to catch business-rule
   bugs.
 

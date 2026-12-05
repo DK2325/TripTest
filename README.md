@@ -9,7 +9,7 @@
 A B2B travel-booking platform built to be tested, and the test-automation framework that tests
 it. Travel agents search flights and hotels, book from a prepaid wallet, cancel for a
 policy-based refund and change travel dates. Three microservices, a React portal and MySQL
-form the system under test. **The framework is the product**: 514 pytest tests across six
+form the system under test. **The framework is the product**: 519 pytest tests across six
 layers, a Selenium page-object suite, a Postman/Newman collection, JMeter scenarios, CI
 pipelines, and ten seeded bugs that the suite has to find.
 
@@ -41,10 +41,10 @@ Requires Docker, Python 3.12 and (for Selenium) Chrome. Create the virtualenv on
 ```bash
 docker compose up -d --build --wait            # MySQL, 3 services, portal on http://localhost:3000
 pip install -r requirements-dev.txt            # inside the activated .venv
-python -m pytest -n auto                       # all 514 tests, ~1 min
+python -m pytest -n auto                       # all 519 tests, ~1.5 min
 ```
 
-Locally the 18 UI tests open visible Chrome windows (`tests/config/local.env` has
+Locally the 23 UI tests open visible Chrome windows (`tests/config/local.env` has
 `HEADLESS=false`); an environment variable overrides it: `HEADLESS=true` in bash,
 `$env:HEADLESS = "true"` in PowerShell, or `make test-ui HEADLESS=true`. CI always runs headless.
 Demo login: `riya@skyways.example.com` / `Travel@123`.
@@ -92,7 +92,7 @@ Without make, each target is one plain command in the `Makefile`.
 | Edge | pytest, thread barriers, `X-Mock-Now` | 74 | all passed | 29 failed |
 | DB | PyMySQL | 9 | all passed | 3 failed (collateral) |
 | **pytest without UI** | | **496** | **496 passed in 25 s** | **54 failed, 442 passed: 10/10 bugs caught** |
-| UI | Selenium, POM, headless | 18 | 18 passed in 33 s | 9 failed |
+| UI | Selenium, POM, headless | 23 | 23 passed in 47 s | 11 failed |
 | Postman | Newman + htmlextra | 37 requests, 125 assertions; CSV run 9 rows, 67 assertions | 0 failed | - |
 | Performance | JMeter | load, spike, soak, slow supplier | SLAs met, 0% errors | - |
 
@@ -110,12 +110,13 @@ Without make, each target is one plain command in the `Makefile`.
 |---|---|
 | ![Search results](docs/screenshots/portal-search-results.png) Search: the red-eye lands next day, so it carries a **+1** badge | ![Fare change](docs/screenshots/portal-fare-change.png) The supplier re-priced at booking time: the agent must accept or decline |
 | ![Refund preview](docs/screenshots/portal-bookings-refund.png) Cancellation shows the refund the policy gives before anything happens | ![Wallet](docs/screenshots/portal-wallet.png) Wallet balance and ledger: every booking is one DEBIT |
+| ![Change travel date](docs/screenshots/portal-change-date.png) Changing the travel date shows the fare difference (charge or refund) before confirming | |
 
 **Reports**
 
 | | |
 |---|---|
-| ![Allure overview](docs/screenshots/allure-overview.png) Allure, clean build: 514 tests, 100% | ![Allure bug-mode failure](docs/screenshots/allure-bug-failure.png) Allure, bug build: a failure filed as a product defect, tagged with the bug it caught |
+| ![Allure overview](docs/screenshots/allure-overview.png) Allure, clean build: 519 tests, 100% | ![Allure bug-mode failure](docs/screenshots/allure-bug-failure.png) Allure, bug build: a failure filed as a product defect, tagged with the bug it caught |
 | ![Newman](docs/screenshots/newman-report.png) Newman htmlextra: 37 requests, 125 assertions, 0 failed | ![JMeter](docs/screenshots/jmeter-dashboard.png) JMeter dashboard of the spike run: 0% errors |
 
 Recapture with `python tools/capture_screenshots.py` (needs the stack running and earlier
@@ -147,7 +148,8 @@ Allure, Newman and JMeter outputs; run `make seed` afterwards).
 - **Races tested properly.** `threading.Barrier` releases concurrent bookings together, so
   the oversell and duplicate-retry tests fail every time on a buggy build instead of by luck.
 - **TDD you can see in `git log`**: acceptance criteria, then red, green and refactor commits
-  for the travel-date change.
+  for the travel-date change, which the portal exposes from booking history with the fare
+  difference shown before the agent confirms.
 - **A UI suite that does not flake**: root-caused a password-manager bubble instead of adding
   retries (D26); one rerun, UI only, with the policy written down (D28).
 - **AI with a human in the loop.** `tools/ai_testgen` turns acceptance criteria and OpenAPI
@@ -161,7 +163,7 @@ Allure, Newman and JMeter outputs; run `make seed` afterwards).
 | Test strategy, test plans, test case design | [TEST_PLAN](docs/TEST_PLAN.md) (risk-based), boundary and state-transition cases in `tests/edge`, AC docs in `docs/acceptance` |
 | API testing, positive and negative | `tests/api` (188 tests), `tests/edge`, Postman collection |
 | Automation framework from scratch (Python, pytest) | `tests/core`, fixtures and markers, xdist, Allure, typed config per environment |
-| UI automation (Selenium, POM) | `tests/ui`: page objects, explicit waits, headless, failure screenshots and page source |
+| UI automation (Selenium, POM) | `tests/ui`: page objects, explicit waits, headless, failure screenshots and page source; every outcome cross-checked against the API |
 | Unit tests with mocking (Mockito-style) | `tests/unit`: `create_autospec` mocks, in-memory fake, `httpx.MockTransport` |
 | TDD | travel-date change: AC, then red, green and refactor commits |
 | SQL and data validation | `tests/db`, MySQL ledger and precision checks |

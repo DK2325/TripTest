@@ -26,6 +26,7 @@ Ranked by what an incident would cost a B2B travel platform.
 | R8 | Invalid passenger mix accepted (infant without adult, no passport abroad) | denied boarding | api/test_bookings, Postman 09 (data-driven) |
 | R9 | Services drift apart (field renamed, type changed) | outage after deploy | contract suite |
 | R10 | Slow under peak load (sale days) | lost sales | JMeter load, spike, soak |
+| R11 | Date change charges or refunds the wrong difference, or moves a leg outside its trip | money, stranded traveller | api/test_booking_modification, unit/test_modification_logic, UI test_change_travel_date |
 
 ## 3. Approach: the test pyramid
 
@@ -36,7 +37,7 @@ Ranked by what an incident would cost a B2B travel platform.
 | API | pytest + requests | 188 | ~30 s parallel | every endpoint, positive and negative, through the public API |
 | Edge | pytest + threads + X-Mock-Now | 74 | ~15 s | the risk list above, to the second and under concurrency |
 | DB | PyMySQL | 9 | seconds | what the API says is what is stored (ledger, precision, UTC) |
-| UI | Selenium (POM) | 18 | ~45 s, 4 browsers | the agent's journey and what they see when things fail |
+| UI | Selenium (POM) | 23 | ~50 s, 4 browsers | the agent's journey and what they see when things fail |
 | Postman | Newman | 37 requests / 125 assertions + 9-row data matrix | ~10 s | the same journey in the tool QA teams share with developers |
 | Performance | JMeter | 5 scenarios | 20 s to 10 min | latency, throughput and errors under load, spike, soak, slow supplier |
 
@@ -48,7 +49,8 @@ business rules, which are already covered more cheaply below.
 - **Boundary value analysis**: refund at 72 h +1 s / exactly 72 h / 72 h -1 s / 24 h / 23:59:59;
   ages on the 2nd and 12th birthday; balance equal to the fare and one paisa short; 9 vs 10
   seated passengers; 30 vs 31 nights; last seat; pagination at every page size.
-- **Equivalence partitioning**: passenger mixes, domestic vs international, flight vs hotel.
+- **Equivalence partitioning**: passenger mixes, domestic vs international, flight vs hotel;
+  for a new travel date: valid, in the past, after the return leg, before the outbound leg.
 - **State transitions**: PENDING -> CONFIRMED -> CANCELLED, with every illegal transition
   (cancel twice, change a cancelled booking).
 - **Decision tables**: refund percentage x time to departure; date change x fare difference
@@ -109,3 +111,27 @@ attachment to the exact service log lines.
 See `docs/DECISIONS.md` D28 (rerun policy) and D29 (CI layers): every push runs lint, unit,
 smoke and contracts; main and nightly run the full regression with UI and Newman; performance
 and the bug hunt are manual workflows.
+
+## 11. Portal: change travel date
+
+Booking history offers **Change date** on confirmed flight bookings
+(`/bookings/{id}/change-date`). The agent picks a date, sees the other flights on the same
+route that day, and for the one they choose sees the current total, the new total and the
+fare difference with what happens to the wallet (charge, refund or nothing) before
+confirming. After confirming, the screen shows the updated booking and the wallet balance.
+
+| Test (`tests/ui/test_change_travel_date.py`) | Checks |
+|---|---|
+| dearer flight charges the difference | preview +INR 1,200 "will be charged"; result CHARGED, new total, balance; API booking, count and wallet agree; history shows the new date |
+| cheaper flight refunds the difference | preview -INR 900 "will be refunded"; result REFUNDED; API agrees |
+| invalid new date (3 cases) | in the past, after the return leg, before the outbound leg: explained on screen, no search, booking and wallet unchanged |
+
+The fare rules, the change window, sold out, insufficient funds and the rest are tested at
+the API (AC-01..AC-14) and unit level; the UI tests check what the agent sees and sends.
+
+**Limitation, by design for now**: outbound and return are separate bookings, and the server
+does not know they form one trip. The "not after the return / not before the outbound" rule
+is therefore enforced by the portal only, which pairs a booking with the agent's nearest
+confirmed flight on the reverse route. The API alone would accept such a change. Linking
+legs into a trip on the server is the fix; it is listed as a known gap.
+
