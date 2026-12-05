@@ -200,13 +200,38 @@ def flight(flight_factory: Callable[..., dict[str, Any]]) -> dict[str, Any]:
     return flight_factory()
 
 
+FRESH_CITY_ATTEMPTS = 25
+
+
 @pytest.fixture
-def hotel_factory(supplier_api: SupplierClient) -> Callable[..., dict[str, Any]]:
+def fresh_city(supplier_api: SupplierClient) -> Callable[[], str]:
+    """A random city code that has no hotels yet.
+
+    Hotel search filters by city alone, and the database keeps every hotel earlier runs
+    created, so a random 3-letter code (17,576 of them) is not enough: after a few hundred
+    test cities a new one starts colliding with old hotels. Checking the supplier first keeps
+    city-based assertions exact on a dirty database.
+    """
+
+    def pick() -> str:
+        for _ in range(FRESH_CITY_ATTEMPTS):
+            city = unique_city()
+            if not assert_status(supplier_api.search_hotels(city), 200)["hotels"]:
+                return city
+        pytest.fail(f"no hotel-free city code in {FRESH_CITY_ATTEMPTS} tries; run `make clean`")
+
+    return pick
+
+
+@pytest.fixture
+def hotel_factory(
+    supplier_api: SupplierClient, fresh_city: Callable[[], str]
+) -> Callable[..., dict[str, Any]]:
     def make(
         rooms: int = 10, price_per_night: float = 4000.0, city: str | None = None, **fields: Any
     ) -> dict[str, Any]:
         response = supplier_api.create_hotel(
-            city=city or unique_city(), rooms=rooms, price_per_night=price_per_night, **fields
+            city=city or fresh_city(), rooms=rooms, price_per_night=price_per_night, **fields
         )
         return assert_status(response, 201)
 

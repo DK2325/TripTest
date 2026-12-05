@@ -7,7 +7,6 @@ from tests.api.conftest import RouteFixture
 from tests.core.actors import Agent
 from tests.core.assertions import assert_error, assert_status, first
 from tests.core.timeutil import at_local, ist_today, local_date
-from tests.data.factories import unique_city
 
 pytestmark = [pytest.mark.api, pytest.mark.regression, allure.feature("Search")]
 
@@ -220,8 +219,8 @@ def hotel_params(city: str, nights: int = 2, **extra) -> dict:
 
 
 @pytest.fixture
-def city_hotels(hotel_factory) -> tuple[str, list[dict]]:
-    city = unique_city()
+def city_hotels(hotel_factory, fresh_city) -> tuple[str, list[dict]]:
+    city = fresh_city()
     hotels = [
         hotel_factory(city=city, name="Budget Inn", stars=2, price_per_night=2500, rooms=5),
         hotel_factory(city=city, name="Grand Palace", stars=5, price_per_night=9000, rooms=1),
@@ -316,6 +315,6 @@ def test_hotel_search_validation(agent: Agent, override: dict, field: str) -> No
 
 
 @allure.story("Hotel search")
-def test_unknown_city_returns_empty_state(agent: Agent) -> None:
-    body = assert_status(agent.client.search_hotels(**hotel_params(unique_city())), 200)
+def test_unknown_city_returns_empty_state(agent: Agent, fresh_city) -> None:
+    body = assert_status(agent.client.search_hotels(**hotel_params(fresh_city())), 200)
     assert body == {"page": 1, "page_size": 10, "total": 0, "total_pages": 0, "items": []}
