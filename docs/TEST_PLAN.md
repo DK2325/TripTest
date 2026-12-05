@@ -31,7 +31,7 @@ Ranked by what an incident would cost a B2B travel platform.
 
 | Layer | Tool | Count | Runs in | What it proves |
 |---|---|---|---|---|
-| Unit | pytest + pytest-mock | 167 | < 10 s, no services | business rules and orchestration (mocks at the network boundary, an in-memory fake repository) |
+| Unit | pytest + pytest-mock | 150 | < 10 s, no services | business rules and orchestration (mocks at the network boundary, an in-memory fake repository) |
 | Contract | jsonschema | 72 | seconds | each provider honours its schema; the consumer's view of supplier and wallet holds; mocks match reality |
 | API | pytest + requests | 188 | ~30 s parallel | every endpoint, positive and negative, through the public API |
 | Edge | pytest + threads + X-Mock-Now | 74 | ~15 s | the risk list above, to the second and under concurrency |

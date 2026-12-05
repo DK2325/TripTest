@@ -1,0 +1,127 @@
+# TripTest
+
+A B2B travel-booking platform built to be tested, and the test-automation framework that tests
+it. Travel agents search flights and hotels, book from a prepaid wallet, cancel for a
+policy-based refund and change travel dates. Three microservices, a React portal and MySQL
+form the system under test. **The framework is the product**: 511 pytest tests across six
+layers, a Selenium page-object suite, a Postman/Newman collection, JMeter scenarios, CI
+pipelines, and ten seeded bugs that the suite has to find.
+
+```mermaid
+flowchart LR
+    subgraph Tests
+        PY[pytest<br/>unit · contract · API · edge · DB]
+        SE[Selenium POM]
+        PM[Postman / Newman]
+        JM[JMeter]
+    end
+    UI[Agent portal<br/>React · :3000] -->|/api| BS
+    PY & PM & JM --> BS
+    SE --> UI
+    BS[booking-service<br/>:8001<br/>auth · search · bookings] -->|quote · reserve · release| SS[supplier-service<br/>:8003<br/>mock supplier + fault control]
+    BS -->|debit · refund · ledger| WS[wallet-service<br/>:8002]
+    BS --> DB1[(booking_db)]
+    WS --> DB2[(wallet_db)]
+    SS --> DB3[(supplier_db)]
+    PY -. verify rows .-> DB1 & DB2 & DB3
+    PY -. inject slow / 500 / bad JSON / price change .-> SS
+```
+
+## Run it in three commands
+
+Requires Docker, Python 3.12 and (for Selenium) Chrome.
+
+```bash
+docker compose up -d --build --wait            # MySQL, 3 services, portal on http://localhost:3000
+pip install -r requirements-dev.txt
+HEADLESS=true python -m pytest -n auto         # all 511 tests, ~1 min
+```
+
+Then: `make test-bughunt` after `make up-bugs` to watch the suite catch the seeded bugs,
+`cd postman && npm ci && npm run test:local` for Newman, `python performance/run_jmeter.py load`
+for JMeter. `make help` lists every target. On Windows without `make`, each target is a plain
+command in the `Makefile`. Demo login: `riya@skyways.example.com` / `Travel@123`.
+
+## Results
+
+| Suite | Tool | Tests | Clean build | Bug build (`BUG_MODE=true`) |
+|---|---|---|---|---|
+| Unit | pytest + pytest-mock | 150 | all passed | 0 failed: bugs forced off by design |
+| Contract | jsonschema | 72 | all passed | 0 failed: bugs change behaviour, not shape |
+| API | pytest + requests | 188 | all passed | 22 failed |
+| Edge | pytest, thread barriers, `X-Mock-Now` | 74 | all passed | 29 failed |
+| DB | PyMySQL | 9 | all passed | 3 failed (collateral) |
+| **pytest without UI** | | **493** | **493 passed in 25 s** | **54 failed, 439 passed: 10/10 bugs caught** |
+| UI | Selenium, POM, headless | 18 | 18 passed in 33 s | 9 failed |
+| Postman | Newman + htmlextra | 37 requests, 125 assertions; CSV run 9 rows, 67 assertions | 0 failed | - |
+| Performance | JMeter | load, spike, soak, slow supplier | SLAs met, 0% errors | - |
+
+- **Seeded bugs caught: 10/10** with all bugs on, and **10/10 again with each bug switched on
+  alone** (`tools/bug_isolation.py`). See [BUG_DETECTION_MATRIX](docs/BUG_DETECTION_MATRIX.md).
+- **Performance** (one laptop): 33.5 req/s at p95 56 ms with 20 agents; saturates at about
+  75 req/s in a spike and recovers within 15 s; flat p95 over a 10-minute soak; +2 s per
+  booking when the supplier is 1 s slower. See [PERFORMANCE_REPORT](docs/PERFORMANCE_REPORT.md).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Search results](docs/screenshots/search-results.png) *Search results with the +1 day badge* | ![Fare change](docs/screenshots/fare-change-dialog.png) *Fare changed at booking: accept or decline* |
+| ![Allure](docs/screenshots/allure-overview.png) *Allure report of the regression run* | ![Bug hunt](docs/screenshots/bug-hunt-summary.png) *Bug-hunt verdict: 10/10* |
+| ![Newman](docs/screenshots/newman-htmlextra.png) *Newman htmlextra report* | ![JMeter](docs/screenshots/jmeter-dashboard.png) *JMeter dashboard, spike run* |
+
+*Placeholders: capture these from a local run into `docs/screenshots/`.*
+
+## What is in the repository
+
+| Folder | What |
+|---|---|
+| [`services/`](services/README.md) | booking, wallet and supplier services (FastAPI, SQLAlchemy), shared `common` package with the bug flags |
+| [`frontend/`](frontend/README.md) | React agent portal with `data-testid`s and loading, empty and error states |
+| [`db/`](db/README.md) | MySQL init: one database per service |
+| [`tests/`](tests/README.md) | the pytest framework: `core/` clients and helpers, `data/` factories, suites by layer, `ui/` page objects |
+| [`postman/`](postman/README.md) | collection generated from Python, environments, CSV data, Newman scripts |
+| [`performance/`](performance/README.md) | JMeter plan, scenario runner with SLA gates, timeline analysis |
+| [`tools/`](tools/README.md) | `ai_testgen` (acceptance criteria to test cases via Groq), bug-hunt and isolation runners, OpenAPI export |
+| [`docs/`](docs/README.md) | test plan, decisions, seeded bugs, matrix, bug reports, performance report, interview prep |
+| `.github/workflows/` | push checks, regression (main and nightly), manual performance, manual bug hunt |
+
+## Highlights
+
+- **Proves its tests find bugs.** `BUG_MODE=true` switches on ten realistic defects (double
+  charge on retry, IDOR, oversold last seat, refund boundary off-by-one, red-eye arrival date
+  and more). Tests carry `@pytest.mark.catches("BUG-xx")`; the bug-hunt report fails unless
+  every bug is caught.
+- **Time and failures on demand.** `X-Mock-Now` moves the clock per request (refund
+  boundaries tested to the second, in parallel); the mock supplier turns slow, returns 500,
+  malformed JSON, sold out or a new price, for one item or route.
+- **Races tested properly.** `threading.Barrier` releases concurrent bookings together, so
+  the oversell and duplicate-retry tests fail every time on a buggy build instead of by luck.
+- **TDD you can see in `git log`**: acceptance criteria, then red, green and refactor commits
+  for the travel-date change.
+- **A UI suite that does not flake**: root-caused a password-manager bubble instead of adding
+  retries (D26); one rerun, UI only, with the policy written down (D28).
+- **AI with a human in the loop.** `tools/ai_testgen` turns acceptance criteria and OpenAPI
+  into a case table and pytest drafts; output is schema-validated, rendered by plain code,
+  and the committed sample is reviewed for what the model got wrong.
+
+## How this maps to the SDET role
+
+| Requirement | Where |
+|---|---|
+| Test strategy, test plans, test case design | [TEST_PLAN](docs/TEST_PLAN.md) (risk-based), boundary and state-transition cases in `tests/edge`, AC docs in `docs/acceptance` |
+| API testing, positive and negative | `tests/api` (188 tests), `tests/edge`, Postman collection |
+| Automation framework from scratch (Python, pytest) | `tests/core`, fixtures and markers, xdist, Allure, typed config per environment |
+| UI automation (Selenium, POM) | `tests/ui`: page objects, explicit waits, headless, failure screenshots and page source |
+| Unit tests with mocking (Mockito-style) | `tests/unit`: `create_autospec` mocks, in-memory fake, `httpx.MockTransport` |
+| TDD | travel-date change: AC, then red, green and refactor commits |
+| SQL and data validation | `tests/db`, MySQL ledger and precision checks |
+| Microservices, contracts | three services, JSON-schema provider and consumer contracts, failure injection |
+| Postman / Newman | `postman/`: chaining, pre-request scripts, data-driven CSV, htmlextra |
+| Performance (JMeter) | `performance/`, [PERFORMANCE_REPORT](docs/PERFORMANCE_REPORT.md) with p90/p95, throughput, error rate |
+| CI/CD | `.github/workflows`: layered gates, nightly regression, artifacts, manual perf and bug hunt |
+| Bug reporting | [BUG_REPORTS](docs/BUG_REPORTS/README.md) with real evidence and request ids |
+| AI-assisted testing | `tools/ai_testgen` on Groq, with a reviewed sample |
+| Security awareness | IDOR and token tests (`tests/edge/test_access_control.py`), idempotency-key abuse (`tests/edge/test_idempotency.py`) |
+
+Design decisions and their trade-offs are recorded in [DECISIONS.md](docs/DECISIONS.md).

@@ -38,3 +38,27 @@ and `catches("BUG-xx")` for tests aimed at a seeded bug (`--strict-markers` is o
 - **No sleeps.** Time-dependent rules use the `X-Mock-Now` header; UI uses explicit waits.
 - **Failure output is self-explaining.** `assert_status` prints method, URL and body; every
   HTTP call is an Allure step with request/response attachments.
+
+## Unit tests (`unit/`)
+Booking logic is tested without services: supplier and wallet clients are
+`mocker.create_autospec` mocks (call order and arguments matter), the repository is an
+in-memory fake (`unit/fakes.py`), and HTTP clients are tested through `httpx.MockTransport`
+with real error payloads, timeouts and truncated JSON. An autouse fixture forces
+`BUG_MODE=false`, so unit results never depend on the environment.
+
+## UI tests (`ui/`)
+- `driver.py`: Chrome factory (headless via `HEADLESS`, password manager and leak detection off,
+  browser console captured).
+- `pages/`: one page object per screen; locators are `data-testid` only, waits are explicit,
+  and methods return the next page or plain data.
+- Tests create their data through the API and inject the session into localStorage, so only the
+  login tests go through the login form.
+- On failure: screenshot, page source and browser console go to `reports/ui/` and Allure.
+- One rerun for UI tests only (`--reruns 1 -m ui`); API tests never rerun (DECISIONS D28).
+
+## Bug hunt
+```bash
+make up-bugs && make test-bughunt     # expected to fail; reports/bug_hunt.md must say 10/10
+pytest --bug BUG-03                   # only the tests that target one bug
+python tools/bug_isolation.py         # each bug alone, then restore the clean build
+```
