@@ -98,3 +98,28 @@ belongs to that test alone.
 `@pytest.mark.catches("BUG-04")` is copied into junit properties. `tools/bug_hunt_report.py`
 reads a BUG_MODE=true run and proves which bugs were caught. The matrix in
 BUG_DETECTION_MATRIX.md is generated from evidence, not maintained by hand.
+
+### D19. Strict provider schemas, tolerant consumer schemas
+Provider schemas (`supplier_*`, `wallet_*`, `booking_*`) set `additionalProperties: false`:
+any new or renamed field fails the provider's own contract test and forces a conscious
+contract change. Consumer schemas (`consumer_*`) list only what booking-service actually reads
+and accept extra fields (tolerant reader). A provider can add fields freely, but removing or
+retyping one the consumer needs breaks the build. The same consumer schemas validate the
+mock JSON used by unit tests, so mocks cannot drift from the real services.
+
+### D20. Contract testing without a Pact broker
+Pact would add a broker service and a second language runtime for three services in one repo.
+JSON Schema gives the same two guarantees here (provider honours what the consumer reads;
+mocks match reality) with plain pytest. With independent teams and release trains, Pact's
+versioned contracts and can-i-deploy checks would be worth the cost.
+
+### D21. Races are forced with a barrier, not hoped for
+The last-seat test parks every thread on a `threading.Barrier` and releases them together, so
+the requests genuinely overlap on every run. Without it the threads drift apart and an
+oversell bug can pass by luck, which makes a flaky test that is worse than none.
+
+### D22. Each seeded bug is proven in isolation
+A full BUG_MODE run is noisy: one bug (pagination) can make unrelated tests fail.
+`tools/bug_isolation.py` switches on one bug at a time (`BUGS=BUG-xx`) and runs only the tests
+marked `catches("BUG-xx")` (`pytest --bug BUG-xx`), so the detection matrix shows exactly which
+test catches which bug and why.

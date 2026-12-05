@@ -28,12 +28,29 @@ DEFAULT_BALANCE = 100_000.0
 # --------------------------------------------------------------------------- hooks
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--bug",
+        action="append",
+        default=[],
+        metavar="BUG-xx",
+        help="only run tests marked catches(BUG-xx); repeatable",
+    )
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Record `catches` bug ids as junit properties; tools/bug_hunt_report.py reads them."""
+    """Record `catches` bug ids as junit properties (read by tools/bug_hunt_report.py) and
+    apply the --bug filter."""
+    wanted = {bug.upper() for bug in config.getoption("--bug")}
+    selected, deselected = [], []
     for item in items:
-        for mark in item.iter_markers("catches"):
-            for bug_id in mark.args:
-                item.user_properties.append(("catches", bug_id))
+        bugs = {bug for mark in item.iter_markers("catches") for bug in mark.args}
+        for bug_id in sorted(bugs):
+            item.user_properties.append(("catches", bug_id))
+        (selected if not wanted or bugs & wanted else deselected).append(item)
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+        items[:] = selected
 
 
 @pytest.fixture(autouse=True)
