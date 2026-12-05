@@ -181,3 +181,15 @@ to the quarantine list with an issue, rather than getting more retries.
 - **Manual**: performance, because shared runners give noisy numbers, and the bug hunt,
   because it starts the stack with bugs on and its test step is expected to fail. The bug
   hunt's verdict is the bug report: green only when all ten seeded bugs were caught.
+
+### D30. AI test design: Groq, a validated schema, and drafts only
+`tools/ai_testgen` calls Groq's OpenAI-compatible endpoint over plain `httpx`: one endpoint, and
+the retry policy for free-tier rate limits (Retry-After, exponential back-off, 5 attempts) is
+visible in the code instead of buried in an SDK. The default model is `openai/gpt-oss-120b`,
+because the free plan served no Llama chat models when this was built (`--list-models` shows
+what a key can use). `GROQ_MODEL` switches models without code changes. The model only designs
+cases: its JSON is validated against a strict pydantic schema (one repair round-trip on
+failure), and the markdown, CSV and pytest files are rendered by deterministic code, so a bad
+answer cannot write arbitrary files or code. Skeletons are `pytest.skip`ped drafts in a
+git-ignored folder outside `testpaths`; the committed sample carries review notes on what the
+model got wrong.

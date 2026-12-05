@@ -1,0 +1,249 @@
+{
+  "feature": "Change Travel Date of Flight Booking",
+  "cases": [
+    {
+      "id": "TC-01",
+      "title": "Higher fare is charged",
+      "preconditions": "Confirmed booking BKG123 with 1 adult, total 5000.00 INR, departure 2027-01-15T17:00:00Z, wallet balance 2000.00 INR. New flight FL-3F2A9C10 on same route departs 2027-01-18T17:00:00Z, unit price 6200.00 INR, seats available.",
+      "steps": [
+        "PATCH /bookings/BKG123/travel-date with body {\"new_item_id\":\"FL-3F2A9C10\",\"expected_unit_price\":6200.00} and bearer token"
+      ],
+      "expected": "200 OK, response body matches ModificationOut with previous_total 5000.00, new_total 6200.00, fare_difference 1200.00, wallet_action \"CHARGED\", modification_count incremented to 1. Booking item_id updated to FL-3F2A9C10, departure updated. Wallet balance now 800.00 INR with debit reference \"BKG123:MOD1\". One seat held on FL-3F2A9C10 and released on previous flight.",
+      "priority": "P1",
+      "type": "positive",
+      "covers": [
+        "AC-01",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R9"
+      ]
+    },
+    {
+      "id": "TC-02",
+      "title": "Lower fare is refunded",
+      "preconditions": "Confirmed booking BKG124 with 1 adult, total 5000.00 INR, departure 2027-02-01T10:00:00Z, wallet balance 500.00 INR. New flight FL-4B5C6D7E same route departs 2027-02-04T10:00:00Z, unit price 4100.00 INR, seats available.",
+      "steps": [
+        "PATCH /bookings/BKG124/travel-date with body {\"new_item_id\":\"FL-4B5C6D7E\",\"expected_unit_price\":4100.00}"
+      ],
+      "expected": "200 OK, fare_difference -900.00, wallet_action \"REFUNDED\", modification_count 1, booking total 4100.00 INR, wallet balance 1400.00 INR with credit reference \"BKG124:MOD1\". Seat held on new flight, old seat released.",
+      "priority": "P1",
+      "type": "positive",
+      "covers": [
+        "AC-02",
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R9"
+      ]
+    },
+    {
+      "id": "TC-03",
+      "title": "Same fare no money movement",
+      "preconditions": "Confirmed booking BKG125 with 1 adult, total 5000.00 INR, departure 2027-03-10T08:00:00Z, wallet balance 3000.00 INR. New flight FL-5D6E7F8G same route departs 2027-03-13T08:00:00Z, unit price 5000.00 INR, seats available.",
+      "steps": [
+        "PATCH /bookings/BKG125/travel-date with body {\"new_item_id\":\"FL-5D6E7F8G\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "200 OK, fare_difference 0.00, wallet_action \"NONE\", modification_count 1, booking total unchanged, wallet balance unchanged, seat held on new flight, old seat released.",
+      "priority": "P2",
+      "type": "positive",
+      "covers": [
+        "AC-03",
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R9"
+      ]
+    },
+    {
+      "id": "TC-04",
+      "title": "Fare changed since search",
+      "preconditions": "Confirmed booking BKG126 total 5000.00 INR, departure 2027-04-20T12:00:00Z. New flight FL-6G7H8I9J same route unit price now 5600.00 INR (12% higher), seats available. Agent sends expected_unit_price 5000.00 INR.",
+      "steps": [
+        "PATCH /bookings/BKG126/travel-date with body {\"new_item_id\":\"FL-6G7H8I9J\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "409 FARE_CHANGED, response includes current_unit_price 5600.00, new_total 5600.00, fare_difference 600.00, no changes to booking, wallet or seat allocations.",
+      "priority": "P1",
+      "type": "negative",
+      "covers": [
+        "AC-04",
+        "R5"
+      ]
+    },
+    {
+      "id": "TC-05",
+      "title": "Insufficient funds for higher fare",
+      "preconditions": "Confirmed booking BKG127 total 5000.00 INR, departure 2027-05-05T09:00:00Z, wallet balance 100.00 INR. New flight FL-7H8I9J0K same route unit price 6200.00 INR, seats available.",
+      "steps": [
+        "PATCH /bookings/BKG127/travel-date with body {\"new_item_id\":\"FL-7H8I9J0K\",\"expected_unit_price\":6200.00}"
+      ],
+      "expected": "402 INSUFFICIENT_FUNDS, booking unchanged, no seat held on new flight, old seat remains held.",
+      "priority": "P1",
+      "type": "negative",
+      "covers": [
+        "AC-05",
+        "R8"
+      ]
+    },
+    {
+      "id": "TC-06",
+      "title": "New flight sold out",
+      "preconditions": "Confirmed booking BKG128 total 5000.00 INR, departure 2027-06-15T14:00:00Z. New flight FL-8I9J0K1L same route has zero seats available.",
+      "steps": [
+        "PATCH /bookings/BKG128/travel-date with body {\"new_item_id\":\"FL-8I9J0K1L\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "409 SOLD_OUT, booking unchanged, no seat changes.",
+      "priority": "P1",
+      "type": "negative",
+      "covers": [
+        "AC-06"
+      ]
+    },
+    {
+      "id": "TC-07",
+      "title": "Change at exact 24‑hour window succeeds",
+      "preconditions": "Confirmed booking BKG129 departure 2027-07-20T10:00:00Z, request made at 2027-07-19T10:00:00Z (exactly 24h before). New flight FL-9J0K1L2M same route unit price 5000.00 INR, seats available.",
+      "steps": [
+        "PATCH /bookings/BKG129/travel-date with body {\"new_item_id\":\"FL-9J0K1L2M\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "200 OK, modification succeeds as per AC-03 scenario (same fare).",
+      "priority": "P2",
+      "type": "boundary",
+      "covers": [
+        "AC-07",
+        "R3"
+      ]
+    },
+    {
+      "id": "TC-08",
+      "title": "Change 1 second before 24‑hour window fails",
+      "preconditions": "Confirmed booking BKG130 departure 2027-08-10T15:00:00Z, request made at 2027-08-09T15:00:01Z (23h59m59s before). New flight FL-0K1L2M3N same route unit price 5000.00 INR, seats available.",
+      "steps": [
+        "PATCH /bookings/BKG130/travel-date with body {\"new_item_id\":\"FL-0K1L2M3N\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "422 MODIFICATION_WINDOW_CLOSED, booking unchanged.",
+      "priority": "P2",
+      "type": "boundary",
+      "covers": [
+        "AC-07",
+        "R3"
+      ]
+    },
+    {
+      "id": "TC-09",
+      "title": "Different route rejected",
+      "preconditions": "Confirmed booking BKG131 total 5000.00 INR, route A→B. New flight FL-1L2M3N4O route A→C, unit price 5000.00 INR, seats available.",
+      "steps": [
+        "PATCH /bookings/BKG131/travel-date with body {\"new_item_id\":\"FL-1L2M3N4O\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "422 VALIDATION_ERROR on field new_item_id, booking unchanged.",
+      "priority": "P2",
+      "type": "negative",
+      "covers": [
+        "AC-08",
+        "R4"
+      ]
+    },
+    {
+      "id": "TC-10",
+      "title": "Infant ages out on new date",
+      "preconditions": "Confirmed booking BKG132 with 1 infant (DOB 2025-08-01), original departure 2027-09-01T10:00:00Z. New flight departs 2027-10-02T10:00:00Z (infant turns 2 on 2027-08-01, thus >2 on new date).",
+      "steps": [
+        "PATCH /bookings/BKG132/travel-date with body {\"new_item_id\":\"FL-2M3N4O5P\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "422 VALIDATION_ERROR on passenger type, booking unchanged.",
+      "priority": "P2",
+      "type": "negative",
+      "covers": [
+        "AC-09",
+        "R10"
+      ]
+    },
+    {
+      "id": "TC-11",
+      "title": "Another agent's booking not found",
+      "preconditions": "Agent token does not have access to booking BKG999 (belongs to another agency).",
+      "steps": [
+        "PATCH /bookings/BKG999/travel-date with body {\"new_item_id\":\"FL-3N4O5P6Q\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "404 BOOKING_NOT_FOUND, no changes to any booking.",
+      "priority": "P2",
+      "type": "security",
+      "covers": [
+        "AC-10",
+        "R12"
+      ]
+    },
+    {
+      "id": "TC-12",
+      "title": "Cancelled booking cannot be changed",
+      "preconditions": "Booking BKG133 status CANCELLED, total 5000.00 INR.",
+      "steps": [
+        "PATCH /bookings/BKG133/travel-date with body {\"new_item_id\":\"FL-4O5P6Q7R\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "409 ALREADY_CANCELLED, booking unchanged.",
+      "priority": "P2",
+      "type": "negative",
+      "covers": [
+        "AC-11",
+        "R2"
+      ]
+    },
+    {
+      "id": "TC-13",
+      "title": "Hotel booking modification not supported",
+      "preconditions": "Booking BKG134 type HOTEL, status CONFIRMED.",
+      "steps": [
+        "PATCH /bookings/BKG134/travel-date with body {\"new_item_id\":\"HT-5P6Q7R8S\",\"expected_unit_price\":8000.00}"
+      ],
+      "expected": "422 MODIFICATION_NOT_SUPPORTED, booking unchanged.",
+      "priority": "P2",
+      "type": "negative",
+      "covers": [
+        "AC-11",
+        "R1"
+      ]
+    },
+    {
+      "id": "TC-14",
+      "title": "Idempotent retry safe for successful change",
+      "preconditions": "Confirmed booking BKG135 total 5000.00 INR, wallet balance 2000.00 INR. New flight FL-6P7Q8R9S same route unit price 6200.00 INR, seats available. First PATCH succeeds as in AC-01.",
+      "steps": [
+        "PATCH /bookings/BKG135/travel-date with body {\"new_item_id\":\"FL-6P7Q8R9S\",\"expected_unit_price\":6200.00}",
+        "PATCH /bookings/BKG135/travel-date with same body and Idempotency-Key \"key-123\""
+      ],
+      "expected": "Both responses 200 OK, fare_difference 1200.00, wallet_action CHARGED only on first, modification_count remains 1, wallet balance debited once.",
+      "priority": "P1",
+      "type": "concurrency",
+      "covers": [
+        "AC-12",
+        "R7"
+      ]
+    },
+    {
+      "id": "TC-15",
+      "title": "No‑op when changing to same flight",
+      "preconditions": "Confirmed booking BKG136 on flight FL-7Q8R9S0T, total 5000.00 INR, wallet balance 1500.00 INR.",
+      "steps": [
+        "PATCH /bookings/BKG136/travel-date with body {\"new_item_id\":\"FL-7Q8R9S0T\",\"expected_unit_price\":5000.00}"
+      ],
+      "expected": "200 OK, wallet_action NONE, fare_difference 0, modification_count unchanged (still 0), wallet balance unchanged, no seat changes.",
+      "priority": "P2",
+      "type": "positive",
+      "covers": [
+        "AC-11",
+        "R11"
+      ]
+    }
+  ]
+}

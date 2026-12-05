@@ -1,0 +1,8 @@
+{
+  "source": "docs/acceptance/booking_modification.md",
+  "model": "openai/gpt-oss-120b",
+  "calls": 1,
+  "prompt_tokens": 2379,
+  "completion_tokens": 3072,
+  "cases": 15
+}
