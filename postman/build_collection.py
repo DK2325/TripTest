@@ -58,7 +58,10 @@ def uid(name: str) -> str:
 
 
 def script(kind: str, source: str) -> dict[str, Any]:
-    return {"listen": kind, "script": {"type": "text/javascript", "exec": source.strip().splitlines()}}
+    return {
+        "listen": kind,
+        "script": {"type": "text/javascript", "exec": source.strip().splitlines()},
+    }
 
 
 def request(
