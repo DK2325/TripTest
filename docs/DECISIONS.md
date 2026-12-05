@@ -193,3 +193,31 @@ failure), and the markdown, CSV and pytest files are rendered by deterministic c
 answer cannot write arbitrary files or code. Skeletons are `pytest.skip`ped drafts in a
 git-ignored folder outside `testpaths`; the committed sample carries review notes on what the
 model got wrong.
+
+## Performance
+
+### D31. Worker processes are configurable, and the default stays at one
+Each service runs `uvicorn --workers ${<SERVICE>_WORKERS:-1}`. The spike test
+(PERFORMANCE_REPORT, "Spike with 1 vs 4 uvicorn workers") measured that one process per service
+is the throughput limit: booking-service pinned at its single-process CPU ceiling while MySQL
+idled, and four workers raised the peak from about 69 to 113 req/s. The default stays at one
+anyway:
+- **Failure injection is per process.** The supplier keeps behaviour rules in memory. With
+  several workers a rule would reach one process and the next request could land on another,
+  so a test would pass or fail at random. Moving the rules to MySQL would fix that, at the cost
+  of a query on every supplier call for a test-only feature. Instead the control endpoint
+  refuses every mode except `normal` when `SUPPLIER_WORKERS` > 1 (`409
+  BEHAVIOUR_NEEDS_ONE_WORKER`), so the failure is loud rather than random.
+- **Tests do not need it.** The functional suites run at a few requests per second, and one
+  process keeps logs in order and the race tests (BUG-07) as they were designed.
+- **Start-up is safe either way.** Every worker runs the start-up hook (create tables, migrate,
+  seed an empty database). A MySQL named lock (`GET_LOCK`) serialises it, so the first worker
+  does the work and the rest find it done; checked on an empty volume with four workers per
+  service (one seed, no errors).
+- **Connections.** Each process has its own pool of up to 50 connections, so four workers on
+  all three services could in theory ask for 600 against MySQL's 400. A production setting
+  would size pools per process (or raise the limit) before scaling workers.
+
+Raising workers is a deployment choice, made per environment through the environment
+variables, and the Performance workflow takes it as an input.
+

@@ -8,7 +8,7 @@ Every number below comes from those runs (`performance/results/<scenario>/summar
 
 - One Windows 11 laptop (12 logical CPUs, 7.4 GB RAM given to Docker) runs **both** the load
   generator and the whole stack: MySQL 8.4 and the three FastAPI services (one uvicorn
-  worker each, sync endpoints on the default thread pool) in docker-compose.
+  worker each unless stated, sync endpoints on the default thread pool) in docker-compose.
 - Load generator and system share CPU, so absolute numbers are pessimistic for the system and
   only comparable with each other. The shapes (where latency bends, what recovers) are the
   useful findings, not the raw req/s.
@@ -25,6 +25,7 @@ supplier release.
 |---|---|---|---|---|---|---|---|
 | load | 20 agents, 2 min | 4,027 | 33.5 req/s | 47 ms | 56 ms | 0.00% | pass (p95 < 800 ms, < 1%) |
 | spike | 5 agents, +60 for 30 s | 3,105 | 25.9 req/s avg, 75 at peak | 515 ms | 634 ms | 0.00% | pass (p95 < 2.5 s, < 2%) |
+| spike, 4 workers per service | same | 4,270 | 35.6 req/s avg, 114 at peak | 71 ms | 93 ms | 0.00% | pass |
 | soak | 10 agents, 10 min | 11,372 | 19.0 req/s | 43 ms | 48 ms | 0.00% | pass (p95 < 800 ms, < 0.5%) |
 | slow supplier | 20 agents, supplier +1 s | 1,498 | 12.3 req/s | 1,024 ms | 2,049 ms | 0.00% | pass (p95 < 3 s, < 1%) |
 
@@ -66,12 +67,71 @@ Per endpoint over the whole run: bookings p90 866 ms / p95 932 ms, searches p95 
    timeouts. On this hardware the stack tops out at about **75 req/s**.
 2. **Immediate recovery.** The window after the spike is back at baseline (p50 12 ms), so
    there is no backlog, no exhausted connection pool and no retry storm.
-3. **Likely bottleneck: concurrency per process.** Each service runs one uvicorn worker with
-   sync handlers on a thread pool, and every booking holds a thread across three downstream
-   HTTP calls. Searches, which hit only the supplier, slowed as much as bookings, which points
-   at request handling rather than booking-specific database work. This is a hypothesis:
-   container CPU and MySQL were not sampled during the spike. Next run: capture `docker stats`
-   alongside, try 2-4 uvicorn workers, and compare against this baseline.
+3. **Bottleneck: one Python process per service.** First stated here as a hypothesis, because
+   CPU was not sampled in this run. It has since been tested and **confirmed**: see
+   [Spike with 1 vs 4 workers](#spike-with-1-vs-4-uvicorn-workers-hypothesis-test) below.
+
+## Spike with 1 vs 4 uvicorn workers (hypothesis test)
+
+**Hypothesis** (from the spike above): the stack tops out at about 75 req/s because each
+service is a single uvicorn process, not because of MySQL or booking-specific database work.
+If that is true, then during the spike (a) the busiest service process should sit at its
+single-process CPU ceiling while MySQL and the machine have room, and (b) more worker
+processes should raise throughput and cut latency.
+
+**Method.** The same `spike` scenario, same laptop, same seed data, with `docker stats`
+sampled every ~2 s (`run_jmeter.py spike --stats --label <run>`). Worker counts are set by
+`BOOKING_WORKERS`, `WALLET_WORKERS` and `SUPPLIER_WORKERS` (default 1). The runs alternated
+1, 4, 1, 4 workers per service, so drift on the machine shows up as a difference between
+repeats, then one extra run scaled booking-service alone. Rows are the two 15-second
+windows at the spike's peak (65 agents); CPU is docker's figure, 100% = one core.
+
+| Workers (booking / supplier / wallet) | Run | Peak req/s | Peak p50 ms | Peak p95 ms | booking CPU | supplier CPU | wallet CPU | MySQL CPU |
+|---|---|---|---|---|---|---|---|---|
+| 1 / 1 / 1 | a | 69.1, 69.6 | 363, 362 | 854, 773 | 132%, 135% | 53%, 59% | 19%, 19% | 23%, 23% |
+| 1 / 1 / 1 | b | 72.3, 66.3 | 338, 406 | 776, 898 | 136%, 137% | 58%, 55% | 17%, 20% | 21%, 24% |
+| 4 / 1 / 1 | - | 98.9, 98.9 | 98, 113 | 291, 324 | 148%, 170% | 108%, 142% | 23%, 42% | 39%, 44% |
+| 4 / 4 / 4 | a | 113.5, 115.3 | 28, 27 | 100, 101 | 148%, 145% | 92%, 93% | 32%, 32% | 39%, 38% |
+| 4 / 4 / 4 | b | 111.9, 113.0 | 32, 32 | 127, 114 | 151%, 144% | 105%, 102% | 34%, 29% | 39%, 39% |
+
+Whole runs: 1 worker 2,907 and 2,914 samples, p95 756 and 781 ms; 4 workers 4,270 and 4,214
+samples, p95 93 and 110 ms. Before and after the spike (5 agents) every configuration
+measures the same: about 9.5 req/s at p50 13-15 ms. The 1-worker runs reproduce the original
+spike above within about 10% (69 vs 75 req/s at the peak).
+
+**Result: confirmed, and sharpened.**
+1. **With one worker, booking-service is pinned at its process ceiling.** It runs at
+   132-137% in every peak window of both 1-worker runs, while MySQL stays at 21-24% and the
+   machine has 12 cores. One CPython process executes Python one thread at a time (the GIL);
+   the share above 100% is work done outside the GIL (socket I/O, the C HTTP parser). MySQL
+   is not the bottleneck.
+2. **Not the thread pool either.** At the peak, about 69 req/s at a mean of about 0.44 s
+   (from the closed-model law, 65 agents / (0.5 s think + R) = 69 req/s) puts about 30
+   requests in flight (Little's law), below the 40 threads of the default pool. The process
+   runs out of CPU before it runs out of threads.
+3. **Four workers remove the queue.** Peak throughput rises 63% (about 69 to 113 req/s),
+   p50 falls from about 370 ms to 30 ms, close to the 13 ms baseline, and p95 from about
+   830 ms to about 110 ms. Both repeats agree within a few percent.
+4. **The bottleneck moves.** Scaling booking-service alone gets to 99 req/s at p50 about
+   105 ms, and the single supplier process climbs to 108-142%, the same ceiling. Every
+   search and booking passes through the supplier, so it saturates next. With all three
+   scaled no process is pinned.
+5. **The 4-worker ceiling was not reached.** With 65 agents and 300-700 ms think time the
+   most the scenario can generate is about 65 / 0.53 s = 122 req/s; it produced 113. From
+   here the load generator, not the stack, is the limit. Finding the new ceiling needs
+   more agents (and ideally a separate load-generator machine).
+
+**Costs.** Memory per service went from about 66-86 MiB to 250-285 MiB with four workers
+(about 220 MiB to 790 MiB for the three services). Each process has its own SQLAlchemy pool
+(20 + 30 overflow), so 4 workers x 3 services could in theory open 600 connections against
+MySQL's `max_connections` of 400; peak connections were not sampled. Why the default stays
+at one worker is recorded in [DECISIONS.md D31](DECISIONS.md).
+
+**One error in the first 1-worker run.** A flight search at the peak returned `502 Bad
+Gateway` (booking-service's answer when a supplier call fails), 1 of 2,907 requests. The
+containers were recreated for the next run before their logs were saved, so the supplier-side
+cause is unknown. None of the other four runs, including the second 1-worker run, had an
+error. Lesson for the next run: save `docker compose logs` with the results.
 
 ## Soak: 10 agents for 10 minutes
 
@@ -125,8 +185,9 @@ fast leaks and connection exhaustion, not slow growth over hours.
 
 | # | Recommendation | Expected effect | Priority |
 |---|---|---|---|
-| 1 | Run booking-service with 2-4 uvicorn workers (or move supplier and wallet calls to an async client) | raise the about 75 req/s ceiling seen in the spike | High |
+| 1 | Run the services with several uvicorn workers in production (booking-service and supplier-service first), with pool sizes that fit MySQL's connection limit | **measured**: 4 workers took the spike from about 69 to 113 req/s and p50 from about 370 to 30 ms | High |
 | 2 | Circuit-breaker plus fail-fast on the supplier client | bounded latency when the supplier degrades instead of 2 x timeout per booking | High |
 | 3 | Short-TTL cache for search results | most traffic is search; isolates search from supplier latency | Medium |
 | 4 | Add an SLA gate to CI for the `load` scenario on a dedicated runner | catch latency regressions before release | Medium |
 | 5 | A multi-hour soak on production-like hardware | slow leaks, log growth, table growth | Low |
+| 6 | Re-run the spike with 4 workers and more agents, from a separate load-generator machine, sampling MySQL `Threads_connected` | find the new ceiling, which 65 agents could not reach | Medium |

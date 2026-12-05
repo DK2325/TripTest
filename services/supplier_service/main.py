@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from common.bugs import Bug, is_active
 from common.clock import test_hooks_enabled
-from common.db import make_engine, make_session_factory, wait_for_database
+from common.db import make_engine, make_session_factory, startup_lock, wait_for_database
 from common.errors import APIError
 from common.web import create_app, require_token
 from supplier_service import seed
@@ -46,16 +46,19 @@ from supplier_service.schemas import (
 
 log = logging.getLogger("supplier")
 
+# Set by docker-compose from SUPPLIER_WORKERS; behaviour rules need a single process.
+WORKERS = int(os.environ.get("WORKERS", "1"))
 engine = make_engine(os.environ.get("DATABASE_URL", "sqlite://"))
 SessionFactory = make_session_factory(engine)
 
 
 def _startup() -> None:
     wait_for_database(engine)
-    Base.metadata.create_all(engine)
-    with SessionFactory() as session:
-        if not session.scalar(select(func.count()).select_from(Flight)):
-            seed.reset(session)
+    with startup_lock(engine, "supplier-service-startup"):
+        Base.metadata.create_all(engine)
+        with SessionFactory() as session:
+            if not session.scalar(select(func.count()).select_from(Flight)):
+                seed.reset(session)
 
 
 app = create_app(
@@ -347,6 +350,14 @@ def get_behaviour() -> BehaviourOut:
     tags=["test-support"],
 )
 def set_behaviour(body: BehaviourIn) -> BehaviourOut:
+    if WORKERS > 1 and body.mode != Mode.NORMAL:
+        # Rules live in process memory: with several workers a rule would reach one process and
+        # the next request could land on another. Refuse loudly instead of half-applying it.
+        raise APIError(
+            409,
+            "BEHAVIOUR_NEEDS_ONE_WORKER",
+            f"Failure injection needs SUPPLIER_WORKERS=1 (running {WORKERS} workers)",
+        )
     store.set(body.target.upper(), Rule(body.mode, body.delay_seconds))
     log.info("behaviour %s -> %s", body.target, body.mode)
     return _rules_out()

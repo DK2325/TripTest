@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from common.db import make_engine, make_session_factory, wait_for_database
+from common.db import make_engine, make_session_factory, startup_lock, wait_for_database
 from common.errors import APIError
 from common.web import create_app, internal_token_guard
 from wallet_service import seed
@@ -32,10 +32,11 @@ SessionFactory = make_session_factory(engine)
 
 def _startup() -> None:
     wait_for_database(engine)
-    Base.metadata.create_all(engine)
-    with SessionFactory() as session:
-        if not session.scalar(select(func.count()).select_from(Wallet)):
-            seed.reset(session)
+    with startup_lock(engine, "wallet-service-startup"):
+        Base.metadata.create_all(engine)
+        with SessionFactory() as session:
+            if not session.scalar(select(func.count()).select_from(Wallet)):
+                seed.reset(session)
 
 
 app = create_app(

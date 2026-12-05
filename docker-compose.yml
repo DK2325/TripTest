@@ -7,6 +7,8 @@ x-service-env: &service-env
   BUGS: ${BUGS:-}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
 
+# uvicorn worker processes per service (default 1). More workers is for performance runs
+# (docs/PERFORMANCE_REPORT.md); supplier failure injection needs SUPPLIER_WORKERS=1.
 x-python-service: &python-service
   build: ./services
   image: triptest-services:local
@@ -36,9 +38,11 @@ services:
 
   supplier-service:
     <<: *python-service
-    command: ["uvicorn", "supplier_service.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    command: ["uvicorn", "supplier_service.main:app", "--host", "0.0.0.0", "--port", "8003",
+              "--workers", "${SUPPLIER_WORKERS:-1}"]
     environment:
       <<: *service-env
+      WORKERS: ${SUPPLIER_WORKERS:-1}
       DATABASE_URL: mysql+pymysql://${MYSQL_USER:-travel}:${MYSQL_PASSWORD:-travelpass}@mysql:3306/supplier_db
       SUPPLIER_API_KEY: ${SUPPLIER_API_KEY:-supplier-dev-key}
     ports:
@@ -51,7 +55,8 @@ services:
 
   wallet-service:
     <<: *python-service
-    command: ["uvicorn", "wallet_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    command: ["uvicorn", "wallet_service.main:app", "--host", "0.0.0.0", "--port", "8002",
+              "--workers", "${WALLET_WORKERS:-1}"]
     environment:
       <<: *service-env
       DATABASE_URL: mysql+pymysql://${MYSQL_USER:-travel}:${MYSQL_PASSWORD:-travelpass}@mysql:3306/wallet_db
@@ -66,7 +71,8 @@ services:
 
   booking-service:
     <<: *python-service
-    command: ["uvicorn", "booking_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    command: ["uvicorn", "booking_service.main:app", "--host", "0.0.0.0", "--port", "8001",
+              "--workers", "${BOOKING_WORKERS:-1}"]
     environment:
       <<: *service-env
       DATABASE_URL: mysql+pymysql://${MYSQL_USER:-travel}:${MYSQL_PASSWORD:-travelpass}@mysql:3306/booking_db

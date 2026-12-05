@@ -99,8 +99,9 @@ Without make, each target is one plain command in the `Makefile`.
 - **Seeded bugs caught: 10/10** with all bugs on, and **10/10 again with each bug switched on
   alone** (`tools/bug_isolation.py`). See [BUG_DETECTION_MATRIX](docs/BUG_DETECTION_MATRIX.md).
 - **Performance** (one laptop): 33.5 req/s at p95 56 ms with 20 agents; saturates at about
-  75 req/s in a spike and recovers within 15 s; flat p95 over a 10-minute soak; +2 s per
-  booking when the supplier is 1 s slower. See [PERFORMANCE_REPORT](docs/PERFORMANCE_REPORT.md).
+  75 req/s in a spike and recovers within 15 s. Sampling CPU confirmed the cause, one Python
+  process per service: with 4 uvicorn workers the same spike runs at 113 req/s, p50 30 ms.
+  Flat p95 over a 10-minute soak; +2 s per booking when the supplier is 1 s slower. See [PERFORMANCE_REPORT](docs/PERFORMANCE_REPORT.md).
 
 ## Screenshots
 

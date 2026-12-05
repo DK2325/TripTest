@@ -9,6 +9,11 @@ on:
         type: choice
         options: [smoke, load, spike, soak, slow_supplier]
         default: load
+      workers:
+        description: uvicorn workers per service (slow_supplier keeps the supplier at 1)
+        type: choice
+        options: ["1", "2", "4"]
+        default: "1"
 
 env:
   JMETER_VERSION: "5.6.3"
@@ -43,11 +48,16 @@ jobs:
           echo "$(cut -d' ' -f1 apache-jmeter-${JMETER_VERSION}.tgz.sha512)  apache-jmeter-${JMETER_VERSION}.tgz" | sha512sum -c -
           tar -xzf apache-jmeter-${JMETER_VERSION}.tgz && rm apache-jmeter-${JMETER_VERSION}.tgz
 
-      - name: Start the stack
+      - name: Start the stack (${{ inputs.workers }} worker(s) per service)
+        env:
+          BOOKING_WORKERS: ${{ inputs.workers }}
+          WALLET_WORKERS: ${{ inputs.workers }}
+          # failure injection is per process, so the slow-supplier run needs one supplier worker
+          SUPPLIER_WORKERS: ${{ inputs.scenario == 'slow_supplier' && '1' || inputs.workers }}
         run: docker compose up -d --build --wait
 
       - name: Run ${{ inputs.scenario }}
-        run: python performance/run_jmeter.py ${{ inputs.scenario }}
+        run: python performance/run_jmeter.py ${{ inputs.scenario }} --stats
 
       - name: Summary
         if: always()
@@ -62,6 +72,11 @@ jobs:
           for label, r in s["statistics"].items():
               print(f"| {label} | {r['samples']:.0f} | {r['error_pct']} | {r['p90_ms']} | {r['p95_ms']} | {r['throughput_per_s']} |")
           print("\nSLA: " + ("PASS" if not s["sla_breaches"] else "; ".join(s["sla_breaches"])))
+          if "containers" in s:
+              print(f"\nuvicorn workers: {s['workers']}\n")
+              print("| container | CPU mean % | CPU max % | memory max MiB |\n|---|---|---|---|")
+              for name, c in s["containers"].items():
+                  print(f"| {name} | {c['cpu_mean_pct']} | {c['cpu_max_pct']} | {c['mem_max_mib']} |")
           EOF
           fi
 

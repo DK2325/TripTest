@@ -5,9 +5,13 @@
     python performance/run_jmeter.py soak            # 10 agents, 10 minutes
     python performance/run_jmeter.py slow_supplier   # load profile, supplier adds 1 s per call
     python performance/run_jmeter.py smoke           # 2 agents, 20 s: checks the plan works
+    python performance/run_jmeter.py spike --stats --label w4   # sample docker stats too,
+                                                     # results in results/spike-w4/
 
 Output in performance/results/<scenario>/: results.jtl, dashboard/index.html, jmeter.log,
-summary.json. Exit code 1 when the scenario's SLA is breached, so CI can gate on it.
+summary.json, and with --stats docker_stats.csv (CPU and memory per container every ~2 s)
+plus the services' uvicorn worker counts in summary.json. Exit code 1 when the scenario's SLA
+is breached, so CI can gate on it.
 JMeter is found through JMETER_HOME, else performance/.jmeter/apache-jmeter-5.6.3.
 """
 
@@ -20,6 +24,8 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import docker_stats
 
 HERE = Path(__file__).resolve().parent
 PLAN = HERE / "triptest.jmx"
@@ -90,7 +96,7 @@ def jmeter_executable() -> Path:
     return executable
 
 
-def run(name: str, scenario: Scenario, overrides: dict[str, str]) -> Path:
+def run(name: str, scenario: Scenario, overrides: dict[str, str], stats: bool = False) -> Path:
     out = HERE / "results" / name
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -105,7 +111,11 @@ def run(name: str, scenario: Scenario, overrides: dict[str, str]) -> Path:
         *[f"-J{key}={value}" for key, value in props.items()],
     ]  # fmt: skip
     print(f"[{name}] {scenario.description}", flush=True)
-    subprocess.run(command, check=True)
+    if not stats:
+        subprocess.run(command, check=True)
+        return out
+    with docker_stats.StatsSampler(out / "docker_stats.csv"):
+        subprocess.run(command, check=True)
     return out
 
 
@@ -158,11 +168,16 @@ def main() -> int:
     parser.add_argument("scenario", choices=sorted(SCENARIOS))
     parser.add_argument("-J", dest="overrides", action="append", default=[], metavar="KEY=VALUE",
                         help="override a plan property, e.g. -J duration=60")  # fmt: skip
+    parser.add_argument("--stats", action="store_true",
+                        help="sample docker stats during the run (docker_stats.csv)")  # fmt: skip
+    parser.add_argument("--label", help="results go to results/<scenario>-<label>")
     args = parser.parse_args()
     scenario = SCENARIOS[args.scenario]
     overrides = dict(item.split("=", 1) for item in args.overrides)
 
-    out = run(args.scenario, scenario, overrides)
+    name = f"{args.scenario}-{args.label}" if args.label else args.scenario
+    workers = docker_stats.worker_counts() if args.stats else {}
+    out = run(name, scenario, overrides, stats=args.stats)
     summary = summarise(out)
     breaches = check_sla(summary, scenario)
     result = {
@@ -173,9 +188,17 @@ def main() -> int:
         "sla_breaches": breaches,
         "statistics": summary,
     }
+    if args.stats:
+        result["workers"] = workers
+        result["containers"] = docker_stats.summarise(out / "docker_stats.csv")
     (out / "summary.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print()
     print_table(summary)
+    if args.stats:
+        print(f"\nuvicorn workers: {workers}")
+        for service, row in result["containers"].items():
+            cpu = f"CPU mean {row['cpu_mean_pct']:>6.1f}%  max {row['cpu_max_pct']:>6.1f}%"
+            print(f"{service:18} {cpu}")
     print(f"\nDashboard: {out / 'dashboard' / 'index.html'}")
     print("SLA: " + ("PASS" if not breaches else "BREACHED - " + "; ".join(breaches)))
     return 1 if breaches else 0

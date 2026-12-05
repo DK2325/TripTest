@@ -9,17 +9,18 @@ from booking_service.deps import SessionFactory, engine
 from booking_service.models import Agent, Base
 from booking_service.routers import admin, auth, bookings, search, wallet
 from common.clock import test_hooks_enabled
-from common.db import wait_for_database
+from common.db import startup_lock, wait_for_database
 from common.web import create_app
 
 
 def _startup() -> None:
     wait_for_database(engine)
-    Base.metadata.create_all(engine)
-    migrations.apply(engine)
-    with SessionFactory() as session:
-        if not session.scalar(select(func.count()).select_from(Agent)):
-            seed.reset(session)
+    with startup_lock(engine, "booking-service-startup"):
+        Base.metadata.create_all(engine)
+        migrations.apply(engine)
+        with SessionFactory() as session:
+            if not session.scalar(select(func.count()).select_from(Agent)):
+                seed.reset(session)
 
 
 app = create_app(

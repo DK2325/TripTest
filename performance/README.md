@@ -37,9 +37,27 @@ python performance/run_jmeter.py load        # or smoke | spike | soak | slow_su
 python performance/timeline.py spike         # latency and throughput per 15 s window
 ```
 
+### Workers and CPU
+
+Each service runs one uvicorn worker unless `BOOKING_WORKERS`, `WALLET_WORKERS` or
+`SUPPLIER_WORKERS` say otherwise. `--stats` samples `docker stats` during the run, and
+`--label` keeps runs apart, so a worker comparison looks like this:
+
+```bash
+python performance/run_jmeter.py spike --stats --label w1
+BOOKING_WORKERS=4 WALLET_WORKERS=4 SUPPLIER_WORKERS=4 docker compose up -d --wait
+python performance/run_jmeter.py spike --stats --label w4
+python performance/timeline.py spike-w1 && python performance/timeline.py spike-w4
+```
+
+The supplier's failure injection lives in process memory, so with more than one supplier
+worker the control endpoint refuses every mode except `normal` (`409
+BEHAVIOUR_NEEDS_ONE_WORKER`). Keep `SUPPLIER_WORKERS=1` for `slow_supplier` and for the
+pytest suites. The Performance workflow takes the worker count as an input.
+
 Results go to `performance/results/<scenario>/` (git-ignored): `results.jtl`, the HTML
-dashboard in `dashboard/index.html`, `jmeter.log` and `summary.json`. `run_jmeter.py` exits 1
-when the scenario's SLA is breached. Findings: [docs/PERFORMANCE_REPORT.md](../docs/PERFORMANCE_REPORT.md).
+dashboard in `dashboard/index.html`, `jmeter.log`, `summary.json` and, with `--stats`,
+`docker_stats.csv`. `run_jmeter.py` exits 1 when the scenario's SLA is breached. Findings: [docs/PERFORMANCE_REPORT.md](../docs/PERFORMANCE_REPORT.md).
 
 Open the plan in the GUI to edit it (`jmeter -t performance/triptest.jmx`); never load-test from
 the GUI.

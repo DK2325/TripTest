@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 from sqlalchemy import DateTime, Engine, create_engine, text
 from sqlalchemy.dialects import mysql
@@ -35,6 +36,29 @@ def wait_for_database(engine: Engine, attempts: int = 60, delay: float = 1.0) ->
             log.info("database not ready (attempt %s/%s): %s", attempt, attempts, exc)
             time.sleep(delay)
     raise RuntimeError("database did not become available")
+
+
+@contextmanager
+def startup_lock(engine: Engine, name: str, timeout_s: int = 120) -> Iterator[None]:
+    """Run start-up work (create tables, migrate, seed) in one process at a time.
+
+    With several uvicorn workers every process runs the start-up hook at once, and on an empty
+    database they would race to create tables and seed twice. A MySQL named lock serialises
+    them: the first worker does the work, the others wait and then find it done.
+    """
+    if engine.dialect.name != "mysql":
+        yield
+        return
+    with engine.connect() as conn:
+        acquired = conn.scalar(
+            text("SELECT GET_LOCK(:name, :timeout)"), {"name": name, "timeout": timeout_s}
+        )
+        if acquired != 1:
+            raise RuntimeError(f"start-up lock {name} not acquired in {timeout_s} s")
+        try:
+            yield
+        finally:
+            conn.execute(text("SELECT RELEASE_LOCK(:name)"), {"name": name})
 
 
 def session_dependency(factory: sessionmaker[Session]):
