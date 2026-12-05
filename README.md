@@ -104,13 +104,22 @@ Without make, each target is one plain command in the `Makefile`.
 
 ## Screenshots
 
+**Agent portal**
+
 | | |
 |---|---|
-| ![Search results](docs/screenshots/search-results.png) *Search results with the +1 day badge* | ![Fare change](docs/screenshots/fare-change-dialog.png) *Fare changed at booking: accept or decline* |
-| ![Allure](docs/screenshots/allure-overview.png) *Allure report of the regression run* | ![Bug hunt](docs/screenshots/bug-hunt-summary.png) *Bug-hunt verdict: 10/10* |
-| ![Newman](docs/screenshots/newman-htmlextra.png) *Newman htmlextra report* | ![JMeter](docs/screenshots/jmeter-dashboard.png) *JMeter dashboard, spike run* |
+| ![Search results](docs/screenshots/portal-search-results.png) Search: the red-eye lands next day, so it carries a **+1** badge | ![Fare change](docs/screenshots/portal-fare-change.png) The supplier re-priced at booking time: the agent must accept or decline |
+| ![Refund preview](docs/screenshots/portal-bookings-refund.png) Cancellation shows the refund the policy gives before anything happens | ![Wallet](docs/screenshots/portal-wallet.png) Wallet balance and ledger: every booking is one DEBIT |
 
-*Placeholders: capture these from a local run into `docs/screenshots/`.*
+**Reports**
+
+| | |
+|---|---|
+| ![Allure overview](docs/screenshots/allure-overview.png) Allure, clean build: 514 tests, 100% | ![Allure bug-mode failure](docs/screenshots/allure-bug-failure.png) Allure, bug build: a failure filed as a product defect, tagged with the bug it caught |
+| ![Newman](docs/screenshots/newman-report.png) Newman htmlextra: 37 requests, 125 assertions, 0 failed | ![JMeter](docs/screenshots/jmeter-dashboard.png) JMeter dashboard of the spike run: 0% errors |
+
+Recapture with `python tools/capture_screenshots.py` (needs the stack running and earlier
+Allure, Newman and JMeter outputs; run `make seed` afterwards).
 
 ## What is in the repository
 

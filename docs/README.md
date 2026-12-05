@@ -12,4 +12,4 @@
 | [ROADMAP.md](ROADMAP.md) | How the project was built, phase by phase |
 | [acceptance/](acceptance/) | Acceptance criteria written before code (travel-date change, the TDD feature) |
 | [openapi/](openapi/) | OpenAPI specs exported from the services (`python tools/export_openapi.py`), input for `tools/ai_testgen` |
-| `screenshots/` | Images for the main README; capture them from a local run |
+| [screenshots/](screenshots/) | README images: portal, Allure (clean and bug build), Newman, JMeter; `python tools/capture_screenshots.py` recaptures them |

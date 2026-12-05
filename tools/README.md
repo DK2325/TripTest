@@ -6,6 +6,8 @@
 | `bug_hunt_report.py` | Reads a junit file from a `BUG_MODE=true` run and reports which seeded bugs were caught (`catches` markers); exit 1 unless all ten were |
 | `bug_isolation.py` | Restarts the services with one seeded bug at a time and runs only the tests that target it, proving each is caught on its own |
 | `export_openapi.py` | Saves each running service's OpenAPI spec to `docs/openapi/` |
+| `capture_screenshots.py` | Captures the README screenshots (portal via the page objects; Allure, Newman and JMeter reports) into `docs/screenshots/` |
+| `make_help.py` | Prints the Makefile targets for `make help` without grep or awk, so it works in PowerShell and cmd |
 
 ## ai_testgen
 
