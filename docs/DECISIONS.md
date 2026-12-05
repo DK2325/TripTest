@@ -133,3 +133,16 @@ is an in-memory *fake* instead (`tests/unit/fakes.py`): the logic reads back wha
 scripting every repository call would test the script rather than the logic. Client parsing
 is tested separately against `httpx.MockTransport`, so timeouts, 500s and truncated JSON go
 through the real response-handling code without a network.
+
+### D24. Additive startup migrations instead of Alembic
+`bookings.modification_count` arrived after databases already existed. `create_all` never alters
+tables, so `booking_service/migrations.py` adds missing columns idempotently on start (inspect,
+then `ALTER TABLE ... ADD COLUMN`). Existing volumes upgrade without a reset. This only handles
+additive changes; renames, backfills or a team with parallel branches would need Alembic.
+
+### D25. A date change reserves first and releases last
+Order: reserve seats on the new flight, settle the fare difference, release the old seats. If
+payment fails, only the new seats are released and the customer still holds the original. The
+reverse order (release first) could leave the customer with no seat at all if the new flight
+filled up in between. The wallet reference `{id}:MOD{n}` makes the money step idempotent, and
+moving to the current flight is a no-op, so a client can safely retry the PATCH.

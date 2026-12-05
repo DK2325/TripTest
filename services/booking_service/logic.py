@@ -75,6 +75,56 @@ class Modification:
     fare_difference: Decimal
     wallet_action: str
 
+    @classmethod
+    def of(cls, booking: Booking, new_total: Decimal) -> "Modification":
+        """Snapshot the booking before it changes. wallet_action follows the sign."""
+        difference = new_total - booking.total_amount
+        action = "CHARGED" if difference > 0 else "REFUNDED" if difference < 0 else "NONE"
+        return cls(
+            booking,
+            booking.item_id,
+            as_utc(booking.travel_start),
+            booking.total_amount,
+            new_total,
+            difference,
+            action,
+        )
+
+    @classmethod
+    def unchanged(cls, booking: Booking) -> "Modification":
+        return cls.of(booking, booking.total_amount)
+
+
+def passengers_of(booking: Booking) -> list[PassengerIn]:
+    """Stored passengers in request form, so the same validation rules apply to changes."""
+    return [
+        PassengerIn(
+            type=p.pax_type,
+            first_name=p.first_name,
+            last_name=p.last_name,
+            date_of_birth=p.date_of_birth,
+            passport_number=p.passport_number,
+            nationality=p.nationality,
+        )
+        for p in booking.passengers
+    ]
+
+
+def fare_changed(
+    expected: Decimal, current: Decimal, new_total: Decimal, **extra: float
+) -> APIError:
+    return APIError(
+        409,
+        "FARE_CHANGED",
+        "The fare changed since search. Confirm the new price to continue.",
+        {
+            "expected_unit_price": float(expected),
+            "current_unit_price": float(current),
+            "new_total": float(new_total),
+            **extra,
+        },
+    )
+
 
 @dataclass
 class BookingService:
@@ -186,24 +236,19 @@ class BookingService:
         counts: policy.PassengerCounts,
         itinerary: Itinerary,
     ) -> Decimal:
-        if not quote.available or quote.units_available < itinerary.quantity:
-            raise APIError(409, "SOLD_OUT", "Not enough seats or rooms left for this booking")
+        self._check_availability(quote, itinerary.quantity)
         current = policy.money(quote.unit_price)
         expected = policy.money(request.expected_unit_price)
         if current == expected:
             return current
         if is_active(Bug.STALE_PRICE):
             return expected  # BUG-04: charges the stale search price
-        raise APIError(
-            409,
-            "FARE_CHANGED",
-            "The fare changed since search. Confirm the new price to continue.",
-            {
-                "expected_unit_price": float(expected),
-                "current_unit_price": float(current),
-                "new_total": float(self._total(request, current, counts, itinerary)),
-            },
-        )
+        raise fare_changed(expected, current, self._total(request, current, counts, itinerary))
+
+    @staticmethod
+    def _check_availability(quote: SupplierQuote, quantity: int) -> None:
+        if not quote.available or quote.units_available < quantity:
+            raise APIError(409, "SOLD_OUT", "Not enough seats or rooms left for this booking")
 
     def _new_booking(
         self,
@@ -263,15 +308,15 @@ class BookingService:
                 description=f"Booking {booking.id} ({booking.type})",
             )
         except APIError:
-            self._release_quietly(booking)
+            self._release_quietly(booking.item_id, booking.quantity, booking.id)
             self.repo.delete(booking)
             raise
 
-    def _release_quietly(self, booking: Booking) -> None:
+    def _release_quietly(self, item_id: str, quantity: int, booking_id: str) -> None:
         try:
-            self.supplier.release(booking.item_id, booking.quantity, booking.id)
+            self.supplier.release(item_id, quantity, booking_id)
         except APIError as exc:  # never hide the original failure behind a cleanup failure
-            log.error("could not release %s for %s: %s", booking.item_id, booking.id, exc.code)
+            log.error("could not release %s for %s: %s", item_id, booking_id, exc.code)
 
     # ------------------------------------------------------------------ read / cancel
 
@@ -302,10 +347,15 @@ class BookingService:
             policy=policy.REFUND_POLICY_TEXT,
         )
 
-    def cancel(self, agent_id: str, booking_id: str, now: datetime) -> Booking:
+    def _owned_booking(self, agent_id: str, booking_id: str) -> Booking:
+        """Ownership-checked lookup for writes; foreign and missing ids look the same (404)."""
         booking = self.repo.get_for_agent(agent_id, booking_id)
         if booking is None or booking.status == BookingStatus.PENDING:
             raise APIError(404, "BOOKING_NOT_FOUND", f"Booking {booking_id} not found")
+        return booking
+
+    def cancel(self, agent_id: str, booking_id: str, now: datetime) -> Booking:
+        booking = self._owned_booking(agent_id, booking_id)
         repeat = booking.status == BookingStatus.CANCELLED
         if repeat and not is_active(Bug.CANCEL_REPEAT_REFUND):
             raise APIError(409, "ALREADY_CANCELLED", "Booking is already cancelled")
@@ -325,7 +375,7 @@ class BookingService:
                 booking_ref=booking.id,
                 description=f"Refund {preview.refund_percentage}% for {booking.id}",
             )
-        self._release_quietly(booking)
+        self._release_quietly(booking.item_id, booking.quantity, booking.id)
         booking.status = BookingStatus.CANCELLED
         previous = (booking.refund_amount or Decimal(0)) if repeat else Decimal(0)
         booking.refund_amount = refund + previous
@@ -342,46 +392,63 @@ class BookingService:
     def modify_travel_date(
         self, agent_id: str, booking_id: str, request: TravelDateChange, now: datetime
     ) -> Modification:
-        booking = self.repo.get_for_agent(agent_id, booking_id)
-        if booking is None or booking.status == BookingStatus.PENDING:
-            raise APIError(404, "BOOKING_NOT_FOUND", f"Booking {booking_id} not found")
+        """Move a flight booking to another flight on the same route.
+
+        Order: validate -> quote and re-confirm fare -> reserve new seats -> settle the
+        difference -> release old seats -> save. A failure before the last two steps leaves
+        the booking untouched and releases anything it reserved.
+        """
+        booking = self._owned_booking(agent_id, booking_id)
+        self._ensure_changeable(booking)
+        if request.new_item_id == booking.item_id:
+            return Modification.unchanged(booking)  # repeated request: safe no-op
+        policy.validate_change_window(as_utc(booking.travel_start), now)
+
+        passengers = passengers_of(booking)
+        counts = policy.count_passengers(passengers)
+        quote = self.supplier.quote(request.new_item_id, counts.seated)
+        flight = self._target_flight(booking, quote, now)
+        policy.validate_ages(passengers, flight.depart_at.date())
+        if flight.international:
+            policy.validate_passports(passengers)
+        self._check_availability(quote, counts.seated)
+        unit_price = self._confirm_change_fare(booking, quote, request, counts)
+
+        new_total = policy.flight_total(unit_price, counts)
+        number = (booking.modification_count or 0) + 1
+        self.supplier.reserve(flight.id, counts.seated, booking.id)
+        try:
+            self._settle_difference(booking, new_total - booking.total_amount, number)
+        except APIError:
+            self._release_quietly(flight.id, counts.seated, booking.id)
+            raise
+        self._release_quietly(booking.item_id, booking.quantity, booking.id)
+
+        result = Modification.of(booking, new_total)
+        self._apply_change(booking, flight, unit_price, new_total, number, now)
+        log.info(
+            "booking %s moved %s -> %s, difference %s",
+            booking.id,
+            result.previous_item_id,
+            flight.id,
+            result.fare_difference,
+        )
+        return result
+
+    @staticmethod
+    def _ensure_changeable(booking: Booking) -> None:
         if booking.status == BookingStatus.CANCELLED:
             raise APIError(409, "ALREADY_CANCELLED", "Booking is already cancelled")
         if booking.type != "flight":
             raise APIError(
                 422, "MODIFICATION_NOT_SUPPORTED", "Only flight bookings can change travel date"
             )
-        previous_item = booking.item_id
-        previous_start = as_utc(booking.travel_start)
-        previous_total = booking.total_amount
-        if request.new_item_id == booking.item_id:
-            return Modification(
-                booking,
-                previous_item,
-                previous_start,
-                previous_total,
-                previous_total,
-                Decimal(0),
-                "NONE",
-            )
-        policy.validate_change_window(previous_start, now)
 
-        passengers = [
-            PassengerIn(
-                type=p.pax_type,
-                first_name=p.first_name,
-                last_name=p.last_name,
-                date_of_birth=p.date_of_birth,
-                passport_number=p.passport_number,
-                nationality=p.nationality,
-            )
-            for p in booking.passengers
-        ]
-        counts = policy.count_passengers(passengers)
-        quote = self.supplier.quote(request.new_item_id, counts.seated)
+    @staticmethod
+    def _target_flight(booking: Booking, quote: SupplierQuote, now: datetime) -> SupplierFlight:
         flight = quote.item
         if not isinstance(flight, SupplierFlight):
-            raise validation_error("new_item_id", f"{request.new_item_id} is not a flight")
+            raise validation_error("new_item_id", f"{quote.item_id} is not a flight")
         route = (booking.details["origin"], booking.details["destination"])
         if (flight.origin, flight.destination) != route:
             raise validation_error(
@@ -389,78 +456,52 @@ class BookingService:
             )
         if flight.depart_at <= now:
             raise validation_error("new_item_id", "The new flight has already departed")
-        policy.validate_ages(passengers, flight.depart_at.date())
-        if flight.international:
-            policy.validate_passports(passengers)
+        return flight
 
-        if not quote.available or quote.units_available < counts.seated:
-            raise APIError(409, "SOLD_OUT", "Not enough seats left on the new flight")
+    @staticmethod
+    def _confirm_change_fare(
+        booking: Booking,
+        quote: SupplierQuote,
+        request: TravelDateChange,
+        counts: policy.PassengerCounts,
+    ) -> Decimal:
         current = policy.money(quote.unit_price)
         expected = policy.money(request.expected_unit_price)
-        if current != expected:
-            new_total = policy.flight_total(current, counts)
-            raise APIError(
-                409,
-                "FARE_CHANGED",
-                "The fare changed since search. Confirm the new price to continue.",
-                {
-                    "expected_unit_price": float(expected),
-                    "current_unit_price": float(current),
-                    "new_total": float(new_total),
-                    "fare_difference": float(new_total - previous_total),
-                },
-            )
+        if current == expected:
+            return current
         new_total = policy.flight_total(current, counts)
-        difference = new_total - previous_total
-        number = (booking.modification_count or 0) + 1
+        raise fare_changed(
+            expected, current, new_total, fare_difference=float(new_total - booking.total_amount)
+        )
 
-        self.supplier.reserve(flight.id, counts.seated, booking.id)
-        reference = f"{booking.id}:MOD{number}"
-        description = f"Fare difference for {booking.id} date change"
-        action = "NONE"
-        try:
-            if difference > 0:
-                self.wallet.debit(
-                    agent_id,
-                    float(difference),
-                    reference=reference,
-                    booking_ref=booking.id,
-                    description=description,
-                )
-                action = "CHARGED"
-            elif difference < 0:
-                self.wallet.refund(
-                    agent_id,
-                    float(-difference),
-                    reference=reference,
-                    booking_ref=booking.id,
-                    description=description,
-                )
-                action = "REFUNDED"
-        except APIError:
-            try:
-                self.supplier.release(flight.id, counts.seated, booking.id)
-            except APIError as exc:
-                log.error("could not release %s for %s: %s", flight.id, booking.id, exc.code)
-            raise
+    def _settle_difference(self, booking: Booking, difference: Decimal, number: int) -> None:
+        """Debit or refund the fare difference. The reference makes a retry a no-op."""
+        if difference == 0:
+            return
+        move = self.wallet.debit if difference > 0 else self.wallet.refund
+        move(
+            booking.agent_id,
+            float(abs(difference)),
+            reference=f"{booking.id}:MOD{number}",
+            booking_ref=booking.id,
+            description=f"Fare difference for {booking.id} date change",
+        )
 
-        self._release_quietly(booking)
+    def _apply_change(
+        self,
+        booking: Booking,
+        flight: SupplierFlight,
+        unit_price: Decimal,
+        total: Decimal,
+        number: int,
+        now: datetime,
+    ) -> None:
         booking.item_id = flight.id
-        booking.unit_price = current
-        booking.total_amount = new_total
+        booking.unit_price = unit_price
+        booking.total_amount = total
         booking.travel_start = to_db(flight.depart_at)
         booking.travel_end = to_db(flight.arrive_at)
         booking.details = {**flight_details(flight), "nights": 0}
         booking.modification_count = number
         booking.updated_at = to_db(now)
         self.repo.save(booking)
-        log.info(
-            "booking %s moved %s -> %s, difference %s",
-            booking.id,
-            previous_item,
-            flight.id,
-            difference,
-        )
-        return Modification(
-            booking, previous_item, previous_start, previous_total, new_total, difference, action
-        )
