@@ -162,3 +162,22 @@ session injected into localStorage for every test except the login tests themsel
 dd/mm/yyyy on another), so `send_keys` is not portable between developer laptops and CI. The
 base page sets the value with the native `HTMLInputElement` setter and dispatches an `input`
 event, which React's `onChange` receives exactly as if the user had picked the date.
+
+### D28. Reruns only for UI tests, and always visible
+`pytest-rerunfailures` runs only on the Selenium job (`--reruns 1`). A browser test can fail for
+reasons outside the system (a slow CI runner, a renderer hiccup), and one retry stops those
+from blocking a merge. API, DB, contract and edge tests never rerun: a flaky API test means a
+race in the system or a dependency between tests, and a retry would hide exactly the bugs
+(idempotency, overselling) this suite exists to find. Reruns are not silent: they appear in the
+junit file and as retries in Allure, and a test that needs reruns on consecutive nights goes
+to the quarantine list with an issue, rather than getting more retries.
+
+### D29. CI in layers
+- **Every push**: lint, frontend build, unit tests (no services), then smoke and contracts
+  against the stack. About five minutes, so it runs on every push.
+- **main, nightly and on demand**: full regression (API, DB, edge, UI, Newman) with one Allure
+  report. Each suite runs even if an earlier one failed, and the final step fails the job if
+  any did.
+- **Manual**: performance, because shared runners give noisy numbers, and the bug hunt,
+  because it starts the stack with bugs on and its test step is expected to fail. The bug
+  hunt's verdict is the bug report: green only when all ten seeded bugs were caught.

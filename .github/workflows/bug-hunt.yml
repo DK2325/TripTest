@@ -1,0 +1,57 @@
+# Manual: prove the suite catches every seeded bug.
+# The services start with BUG_MODE=true, so the test step is EXPECTED to fail. The job's
+# verdict comes from the bug-hunt report instead: green only when all ten bugs were caught.
+name: Bug hunt
+
+on:
+  workflow_dispatch:
+    inputs:
+      isolation:
+        description: Also switch each bug on alone and prove it is caught in isolation (~3 min)
+        type: boolean
+        default: false
+
+env:
+  TEST_ENV: ci
+
+jobs:
+  bug-hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+
+      - name: Start the stack with all seeded bugs on
+        run: BUG_MODE=true docker compose up -d --build --wait
+
+      - name: Run the suite (expected to fail)
+        continue-on-error: true
+        run: >
+          pytest -m "not ui" -n auto
+          --junitxml=reports/bughunt-junit.xml
+          --alluredir=reports/allure-results
+
+      - name: Which bugs were caught
+        run: |
+          python tools/bug_hunt_report.py reports/bughunt-junit.xml
+          cat reports/bug_hunt.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Each bug in isolation
+        if: inputs.isolation
+        run: |
+          python tools/bug_isolation.py
+          cat reports/bug_isolation.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bug-hunt-report
+          path: reports/
+      - if: always()
+        run: docker compose down -v

@@ -1,0 +1,74 @@
+# Manual only: performance numbers from a shared CI runner are indicative, not a benchmark.
+name: Performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: JMeter scenario (performance/run_jmeter.py)
+        type: choice
+        options: [smoke, load, spike, soak, slow_supplier]
+        default: load
+
+env:
+  JMETER_VERSION: "5.6.3"
+
+jobs:
+  jmeter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Cache JMeter
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: performance/.jmeter
+          key: jmeter-${{ env.JMETER_VERSION }}
+      - name: Download JMeter (checksum verified)
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: performance
+        run: |
+          mkdir -p .jmeter && cd .jmeter
+          base=https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-${JMETER_VERSION}
+          curl -sSfLO "$base.tgz" && curl -sSfLO "$base.tgz.sha512"
+          echo "$(cut -d' ' -f1 apache-jmeter-${JMETER_VERSION}.tgz.sha512)  apache-jmeter-${JMETER_VERSION}.tgz" | sha512sum -c -
+          tar -xzf apache-jmeter-${JMETER_VERSION}.tgz && rm apache-jmeter-${JMETER_VERSION}.tgz
+
+      - name: Start the stack
+        run: docker compose up -d --build --wait
+
+      - name: Run ${{ inputs.scenario }}
+        run: python performance/run_jmeter.py ${{ inputs.scenario }}
+
+      - name: Summary
+        if: always()
+        run: |
+          f=performance/results/${{ inputs.scenario }}/summary.json
+          if [ -f "$f" ]; then
+            python - "$f" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, sys
+          s = json.load(open(sys.argv[1]))
+          print(f"### {s['scenario']}: {s['description']}\n")
+          print("| label | samples | error % | p90 ms | p95 ms | req/s |\n|---|---|---|---|---|---|")
+          for label, r in s["statistics"].items():
+              print(f"| {label} | {r['samples']:.0f} | {r['error_pct']} | {r['p90_ms']} | {r['p95_ms']} | {r['throughput_per_s']} |")
+          print("\nSLA: " + ("PASS" if not s["sla_breaches"] else "; ".join(s["sla_breaches"])))
+          EOF
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jmeter-${{ inputs.scenario }}
+          path: performance/results/${{ inputs.scenario }}/
+      - if: always()
+        run: docker compose down -v
