@@ -6,7 +6,7 @@ import allure
 import pytest
 
 from tests.core.actors import Agent
-from tests.core.assertions import assert_status
+from tests.core.assertions import assert_status, first
 from tests.core.timeutil import at_local, ist_today
 from tests.data.factories import flight_booking, hotel_booking, unique_route
 
@@ -66,8 +66,9 @@ def search_one(agent: Agent, flight: dict, day: date) -> dict:
         ),
         200,
     )
-    assert body["total"] == 1, body
-    return body["items"][0]
+    route = f"{flight['origin']}-{flight['destination']}"
+    assert body["total"] == 1, f"expected total 1 for {route} on {day}: {body}"
+    return first(body["items"], f"flight for {route} on {day} (total says {body['total']})")
 
 
 @pytest.mark.parametrize(

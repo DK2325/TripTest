@@ -38,6 +38,10 @@ and `catches("BUG-xx")` for tests aimed at a seeded bug (`--strict-markers` is o
 - **No sleeps.** Time-dependent rules use the `X-Mock-Now` header; UI uses explicit waits.
 - **Failure output is self-explaining.** `assert_status` prints method, URL and body; every
   HTTP call is an Allure step with request/response attachments.
+- **Empty results fail as checks, not crashes.** Take the first item with `first(items, what)`
+  and DB rows with `present(row, what)` (`core/assertions.py`), never `items[0]` or `row[...]`
+  directly: an empty list then reads "expected at least 1 flight for DEL-DXB on ..., got 0"
+  and Allure files it as a product defect, not a broken test.
 
 ## Unit tests (`unit/`)
 Booking logic is tested without services: supplier and wallet clients are

@@ -5,7 +5,7 @@ import pytest
 
 from tests.api.conftest import RouteFixture
 from tests.core.actors import Agent
-from tests.core.assertions import assert_error, assert_status
+from tests.core.assertions import assert_error, assert_status, first
 from tests.core.timeutil import at_local, ist_today, local_date
 from tests.data.factories import unique_city
 
@@ -269,7 +269,8 @@ def test_hotel_total_price_scales_with_rooms_and_nights(agent: Agent, city_hotel
         ),
         200,
     )
-    assert body["items"][0]["total_price"] == 2500 * 4 * 2
+    hotel = first(body["items"], f"hotel in {city} at max_price 2500")
+    assert hotel["total_price"] == 2500 * 4 * 2
 
 
 @allure.story("Pagination")

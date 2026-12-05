@@ -7,6 +7,7 @@ from typing import Self
 
 import allure
 
+from tests.core.assertions import first
 from tests.ui.pages.base_page import BasePage, testid, testid_with
 
 
@@ -97,7 +98,7 @@ class SearchPage(PortalPage):
         self.fill("search-children", children)
         self.fill("search-infants", infants)
         self.click("search-submit")
-        return self.wait_for_any(*self.OUTCOMES)
+        return self.outcome()
 
     def results(self) -> list[ResultCard]:
         cards = []
@@ -111,13 +112,22 @@ class SearchPage(PortalPage):
             )
         return cards
 
+    def outcome(self) -> str:
+        """Which search outcome is on screen: results-list, results-empty or results-error."""
+        return self.wait_for_any(*self.OUTCOMES)
+
     def result(self, item_id: str) -> ResultCard:
-        matches = [card for card in self.results() if card.item_id == item_id]
-        assert matches, f"{item_id} not in results {[c.item_id for c in self.results()]}"
-        return matches[0]
+        shown = self.results()
+        matches = [card for card in shown if card.item_id == item_id]
+        return first(
+            matches,
+            f"result card for {item_id} (page shows {self.outcome()}, "
+            f"cards: {[c.item_id for c in shown]})",
+        )
 
     @allure.step("select {item_id}")
     def select(self, item_id: str) -> "BookingPage":
+        self.result(item_id)  # a readable failure if the search did not return it
         card = self.find(testid_with("result-card", "data-item-id", item_id))
         card.find_element(*testid("result-select")).click()
         return BookingPage(self.driver, self.base_url).wait_loaded()
@@ -126,9 +136,9 @@ class SearchPage(PortalPage):
         return self.text("results-page-info")
 
     def next_page(self) -> None:
-        first = self.results()[0].item_id
+        top = first(self.results(), "result card on the current page").item_id
         self.click("results-next")
-        self.wait().until(lambda _: self.results() and self.results()[0].item_id != first)
+        self.wait().until(lambda _: self.results() and self.results()[0].item_id != top)
 
     def empty_message(self) -> str:
         return self.text("results-empty")

@@ -3,7 +3,7 @@
 A B2B travel-booking platform built to be tested, and the test-automation framework that tests
 it. Travel agents search flights and hotels, book from a prepaid wallet, cancel for a
 policy-based refund and change travel dates. Three microservices, a React portal and MySQL
-form the system under test. **The framework is the product**: 511 pytest tests across six
+form the system under test. **The framework is the product**: 514 pytest tests across six
 layers, a Selenium page-object suite, a Postman/Newman collection, JMeter scenarios, CI
 pipelines, and ten seeded bugs that the suite has to find.
 
@@ -34,7 +34,7 @@ Requires Docker, Python 3.12 and (for Selenium) Chrome.
 ```bash
 docker compose up -d --build --wait            # MySQL, 3 services, portal on http://localhost:3000
 pip install -r requirements-dev.txt
-HEADLESS=true python -m pytest -n auto         # all 511 tests, ~1 min
+HEADLESS=true python -m pytest -n auto         # all 514 tests, ~1 min
 ```
 
 Then: `make test-bughunt` after `make up-bugs` to watch the suite catch the seeded bugs,
@@ -46,12 +46,12 @@ command in the `Makefile`. Demo login: `riya@skyways.example.com` / `Travel@123`
 
 | Suite | Tool | Tests | Clean build | Bug build (`BUG_MODE=true`) |
 |---|---|---|---|---|
-| Unit | pytest + pytest-mock | 150 | all passed | 0 failed: bugs forced off by design |
+| Unit | pytest + pytest-mock | 153 | all passed | 0 failed: bugs forced off by design |
 | Contract | jsonschema | 72 | all passed | 0 failed: bugs change behaviour, not shape |
 | API | pytest + requests | 188 | all passed | 22 failed |
 | Edge | pytest, thread barriers, `X-Mock-Now` | 74 | all passed | 29 failed |
 | DB | PyMySQL | 9 | all passed | 3 failed (collateral) |
-| **pytest without UI** | | **493** | **493 passed in 25 s** | **54 failed, 439 passed: 10/10 bugs caught** |
+| **pytest without UI** | | **496** | **496 passed in 25 s** | **54 failed, 442 passed: 10/10 bugs caught** |
 | UI | Selenium, POM, headless | 18 | 18 passed in 33 s | 9 failed |
 | Postman | Newman + htmlextra | 37 requests, 125 assertions; CSV run 9 rows, 67 assertions | 0 failed | - |
 | Performance | JMeter | load, spike, soak, slow supplier | SLAs met, 0% errors | - |

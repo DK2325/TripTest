@@ -4,7 +4,7 @@ import allure
 import pytest
 
 from tests.core.actors import Agent, BookedTrip
-from tests.core.assertions import assert_error, assert_money, assert_status
+from tests.core.assertions import assert_error, assert_money, assert_status, first
 from tests.data.factories import unique_suffix
 
 pytestmark = [pytest.mark.api, pytest.mark.regression, allure.feature("Wallet")]
@@ -24,7 +24,8 @@ def test_new_agent_sees_opening_balance(agent: Agent) -> None:
 @allure.story("Wallet view")
 def test_booking_appears_as_debit_with_running_balance(booked_flight: BookedTrip) -> None:
     agent, booking = booked_flight.agent, booked_flight.booking
-    latest = assert_status(agent.client.transactions(), 200)["items"][0]
+    items = assert_status(agent.client.transactions(), 200)["items"]
+    latest = first(items, f"wallet transaction for agent {agent.id}")
     assert latest["type"] == "DEBIT"
     assert latest["booking_ref"] == booking["id"]
     assert_money(latest["amount"], booking["total_amount"])

@@ -3,7 +3,7 @@
 Which tests catch each seeded bug ([SEEDED_BUGS.md](SEEDED_BUGS.md)), proved two ways:
 
 1. **All bugs on** (`BUG_MODE=true`, `make test-bughunt`): `tools/bug_hunt_report.py` reads
-   the `catches` markers from the junit file. Result: **10/10 caught** (54 failed, 439
+   the `catches` markers from the junit file. Result: **10/10 caught** (54 failed, 442
    passed across the non-UI suites).
 2. **One bug at a time** (`python tools/bug_isolation.py`): each bug is switched on alone
    (`BUGS=BUG-xx`) and only its targeting tests run (`pytest --bug BUG-xx`). Result:
@@ -36,8 +36,14 @@ Which tests catch each seeded bug ([SEEDED_BUGS.md](SEEDED_BUGS.md)), proved two
   search-based check for BUG-06 cannot even see the flight. The booking-details test still
   catches it, and the isolation run proves each bug independently (D22).
 - **Exact `catches` scoping.** Only the parametrised cases that cross midnight are marked for
-  BUG-06; the same-day case (`same-day-westbound`) is a control that must pass on both builds.
-  Marking it would claim a detection that does not happen.
+  BUG-06; the same-day case (`same-day-westbound`) is a control that passes with BUG-06 on
+  alone. Marking it would claim a detection that does not happen. (With all bugs on it fails
+  too, but through BUG-09: the search loses its only result.)
+- **Failures read as product defects, not broken tests.** Code that takes the first item of a
+  result or looks up a row goes through `first()` / `present()` in `tests/core/assertions.py`,
+  so an empty search fails as an assertion ("expected at least 1 flight for DEL-DXB on
+  2027-01-17 (total says 1), got 0") instead of an `IndexError` that Allure files as broken.
+  In bug mode Allure shows 63 failed, 0 broken.
 - **Unit tests run with bugs off by design** (an autouse fixture forces `BUG_MODE=false`). One
   unit test switches BUG-04 on deliberately to document what the bug does.
 - **UI with bugs on**: 9 of 18 UI tests fail (journey, pagination, fare change, red-eye

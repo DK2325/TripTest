@@ -7,7 +7,7 @@ import allure
 import pytest
 
 from tests.core.actors import Agent, BookedTrip
-from tests.core.assertions import assert_error, assert_status, money
+from tests.core.assertions import assert_error, assert_status, money, present
 from tests.core.db import Database
 from tests.core.timeutil import ist_today, utc
 from tests.data.factories import flight_booking, hotel_booking, idempotency_key
@@ -15,11 +15,14 @@ from tests.data.factories import flight_booking, hotel_booking, idempotency_key
 pytestmark = [pytest.mark.db, pytest.mark.regression, allure.feature("Data integrity")]
 
 
+def seats_in_db(db: Database, flight_id: str) -> int:
+    return present(db.flight(flight_id), f"flight row {flight_id}")["seats_available"]
+
+
 @allure.story("Booking rows")
 def test_confirmed_booking_row(db: Database, booked_flight: BookedTrip) -> None:
     booking = booked_flight.booking
-    row = db.booking(booking["id"])
-    assert row is not None
+    row = present(db.booking(booking["id"]), f"booking row {booking['id']}")
     assert row["agent_id"] == booked_flight.agent.id
     assert row["status"] == "CONFIRMED"
     assert row["type"] == "flight"
@@ -66,7 +69,7 @@ def test_booking_writes_exactly_one_debit(db: Database, booked_flight: BookedTri
 def test_booking_decrements_supplier_seats(db: Database, agent: Agent, flight_factory) -> None:
     flight = flight_factory(seats=10)
     assert_status(agent.client.create_booking(flight_booking(flight, adults=2, infants=1)), 201)
-    assert db.flight(flight["id"])["seats_available"] == 8  # infants take no seat
+    assert seats_in_db(db, flight["id"]) == 8  # infants take no seat
 
 
 @allure.story("Cancellation rows")
@@ -75,7 +78,7 @@ def test_cancellation_updates_all_three_databases(db: Database, booked_flight: B
     at = utc(booking["travel_start"]) - timedelta(hours=48)
     assert_status(agent.client.cancel(booking["id"], at=at), 200)
 
-    row = db.booking(booking["id"])
+    row = present(db.booking(booking["id"]), f"booking row {booking['id']}")
     assert row["status"] == "CANCELLED"
     assert row["refund_amount"] == money(booking["total_amount"]) / 2
     assert row["cancelled_at"] is not None
@@ -84,7 +87,7 @@ def test_cancellation_updates_all_three_databases(db: Database, booked_flight: B
     assert [e["type"] for e in entries] == ["DEBIT", "REFUND"]
     assert entries[1]["reference"] == f"{booking['id']}:CANCEL"
     assert entries[1]["amount"] == money(booking["total_amount"]) / 2
-    assert db.flight(booking["item_id"])["seats_available"] == 20
+    assert seats_in_db(db, booking["item_id"]) == 20
 
 
 @allure.story("Failed bookings leave no trace")
@@ -97,7 +100,7 @@ def test_payment_failure_persists_nothing(db: Database, agent_factory, flight_fa
     assert db.bookings_for_agent(agent.id) == []
     assert [e["type"] for e in db.ledger(agent.id)] == ["TOPUP"]
     assert db.wallet_balance(agent.id) == Decimal("100.00")
-    assert db.flight(flight["id"])["seats_available"] == 3
+    assert seats_in_db(db, flight["id"]) == 3
 
 
 @allure.story("Failed bookings leave no trace")
@@ -109,7 +112,7 @@ def test_fare_change_persists_nothing(
     assert_error(agent.client.create_booking(flight_booking(flight)), 409, "FARE_CHANGED")
     assert db.bookings_for_agent(agent.id) == []
     assert len(db.ledger(agent.id)) == 1
-    assert db.flight(flight["id"])["seats_available"] == 20
+    assert seats_in_db(db, flight["id"]) == 20
 
 
 @allure.story("Idempotency rows")
@@ -131,7 +134,7 @@ def test_hotel_booking_rows(db: Database, agent: Agent, hotel_factory) -> None:
         agent.client.create_booking(hotel_booking(hotel, check_in, nights=2, rooms=2, guests=2)),
         201,
     )
-    row = db.booking(booking["id"])
+    row = present(db.booking(booking["id"]), f"booking row {booking['id']}")
     assert (row["type"], row["quantity"], row["total_amount"]) == ("hotel", 2, Decimal("12000.00"))
     assert row["details"]["hotel_name"] == hotel["name"]  # JSON column
     assert len(db.passengers(booking["id"])) == 2

@@ -12,7 +12,7 @@ import allure
 import pytest
 
 from tests.core.actors import Agent, BookedTrip
-from tests.core.assertions import assert_error, assert_money, assert_status
+from tests.core.assertions import assert_error, assert_money, assert_status, first
 from tests.core.schema import assert_matches_schema
 from tests.core.timeutil import ist_today, utc
 from tests.data.factories import flight_booking, hotel_booking, passenger
@@ -77,6 +77,10 @@ def transactions(agent: Agent) -> list[dict[str, Any]]:
     return assert_status(agent.client.transactions(), 200)["items"]
 
 
+def latest_transaction(agent: Agent) -> dict[str, Any]:
+    return first(transactions(agent), f"wallet transaction for agent {agent.id}")
+
+
 def seats(supplier_api, item_id: str) -> int:
     return assert_status(supplier_api.get_item(item_id), 200)["seats_available"]
 
@@ -113,7 +117,7 @@ def test_higher_fare_charges_the_difference(move_to, supplier_api) -> None:
     assert utc(booking["travel_start"]) == utc(move.target["depart_at"])
     assert booking["modification_count"] == 1
     assert_money(wallet_balance(move.agent), before - 1200)
-    debit = transactions(move.agent)[0]
+    debit = latest_transaction(move.agent)
     assert (debit["type"], debit["reference"]) == ("DEBIT", f"{move.booking_id}:MOD1")
     assert_money(debit["amount"], 1200)
     assert seats(supplier_api, move.target["id"]) == move.target["seats_available"] - 1
@@ -130,7 +134,7 @@ def test_lower_fare_refunds_the_difference(move_to) -> None:
     assert_money(result["fare_difference"], -900)
     assert result["wallet_action"] == "REFUNDED"
     assert_money(wallet_balance(move.agent), before + 900)
-    refund = transactions(move.agent)[0]
+    refund = latest_transaction(move.agent)
     assert (refund["type"], refund["reference"]) == ("REFUND", f"{move.booking_id}:MOD1")
 
 
@@ -352,7 +356,7 @@ def test_second_change_uses_next_reference(booked_flight: BookedTrip, same_route
     result = assert_status(agent.client.modify_travel_date(booking_id, second["id"], 6000), 200)
     assert result["booking"]["modification_count"] == 2
     assert_money(result["fare_difference"], 500)
-    assert transactions(agent)[0]["reference"] == f"{booking_id}:MOD2"
+    assert latest_transaction(agent)["reference"] == f"{booking_id}:MOD2"
 
 
 @allure.story("AC-13 cancel after a change")

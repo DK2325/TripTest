@@ -1,9 +1,27 @@
 """Assertion helpers with failure messages that include the response body."""
 
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
 import requests
+
+
+def first[T](items: Sequence[T], what: str) -> T:
+    """items[0], failing as an assertion with context instead of an IndexError.
+
+    An empty list here is a product outcome (nothing found, a result dropped), so it must be
+    reported as a failed check ("expected at least 1 flight for DEL-DXB on 2027-01-17, got 0"),
+    not as a broken test.
+    """
+    assert items, f"expected at least 1 {what}, got 0"
+    return items[0]
+
+
+def present[T](value: T | None, what: str) -> T:
+    """A lookup that may return None (a DB row), failing as an assertion when it is missing."""
+    assert value is not None, f"expected {what} to exist, found none"
+    return value
 
 
 def assert_status(response: requests.Response, expected: int) -> Any:
