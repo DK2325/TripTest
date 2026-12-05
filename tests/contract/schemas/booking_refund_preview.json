@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/booking_refund_preview.json",
+  "title": "Refund preview",
+  "type": "object",
+  "properties": {
+    "booking_id": {
+      "type": "string"
+    },
+    "total_amount": {
+      "type": "number",
+      "minimum": 0
+    },
+    "hours_before_travel": {
+      "type": "number"
+    },
+    "refund_percentage": {
+      "enum": [
+        0,
+        50,
+        100
+      ]
+    },
+    "refund_amount": {
+      "type": "number",
+      "minimum": 0
+    },
+    "policy": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "booking_id",
+    "total_amount",
+    "hours_before_travel",
+    "refund_percentage",
+    "refund_amount",
+    "policy"
+  ],
+  "additionalProperties": false
+}

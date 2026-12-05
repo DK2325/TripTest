@@ -12,3 +12,4 @@ jsonschema==4.25.1
 python-dotenv==1.1.1
 selenium==4.38.0
 ruff==0.14.0
+rfc3339-validator==0.1.4

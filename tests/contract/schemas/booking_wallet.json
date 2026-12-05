@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/booking_wallet.json",
+  "title": "Wallet view",
+  "type": "object",
+  "properties": {
+    "agent_id": {
+      "type": "string"
+    },
+    "balance": {
+      "type": "number",
+      "minimum": 0
+    },
+    "currency": {
+      "const": "INR"
+    }
+  },
+  "required": [
+    "agent_id",
+    "balance",
+    "currency"
+  ],
+  "additionalProperties": false
+}

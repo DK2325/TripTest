@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/consumer_supplier_flight_search.json",
+  "title": "booking-service expects from GET /flights/search",
+  "$defs": {
+    "flight": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "flight"
+        },
+        "flight_no": {
+          "type": "string"
+        },
+        "airline": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "origin_tz": {
+          "type": "string"
+        },
+        "destination_tz": {
+          "type": "string"
+        },
+        "depart_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "arrive_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duration_minutes": {
+          "type": "integer"
+        },
+        "price": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "seats_available": {
+          "type": "integer"
+        },
+        "international": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "flight_no",
+        "airline",
+        "origin",
+        "destination",
+        "origin_tz",
+        "destination_tz",
+        "depart_at",
+        "arrive_at",
+        "duration_minutes",
+        "price",
+        "currency",
+        "seats_available",
+        "international"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "type": "object",
+  "properties": {
+    "flights": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/flight"
+      }
+    }
+  },
+  "required": [
+    "flights"
+  ],
+  "additionalProperties": true
+}

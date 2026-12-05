@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/booking_token.json",
+  "title": "Login response",
+  "type": "object",
+  "properties": {
+    "access_token": {
+      "type": "string",
+      "minLength": 20
+    },
+    "token_type": {
+      "const": "bearer"
+    },
+    "expires_in": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "agent": {
+      "$ref": "booking_agent.json"
+    }
+  },
+  "required": [
+    "access_token",
+    "token_type",
+    "expires_in",
+    "agent"
+  ],
+  "additionalProperties": false
+}

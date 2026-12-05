@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/supplier_hotel_search.json",
+  "title": "Supplier hotel search",
+  "type": "object",
+  "properties": {
+    "hotels": {
+      "type": "array",
+      "items": {
+        "$ref": "supplier_hotel.json"
+      }
+    }
+  },
+  "required": [
+    "hotels"
+  ],
+  "additionalProperties": false
+}

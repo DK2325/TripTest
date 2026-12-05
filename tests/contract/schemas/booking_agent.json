@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/booking_agent.json",
+  "title": "Agent profile",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "name": {
+      "type": "string"
+    },
+    "agency_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "email",
+    "name",
+    "agency_name"
+  ],
+  "additionalProperties": false
+}

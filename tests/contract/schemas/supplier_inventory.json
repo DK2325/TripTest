@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/supplier_inventory.json",
+  "title": "Supplier reserve/release result",
+  "type": "object",
+  "properties": {
+    "item_id": {
+      "type": "string"
+    },
+    "booking_ref": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "units_available": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "item_id",
+    "booking_ref",
+    "quantity",
+    "units_available"
+  ],
+  "additionalProperties": false
+}

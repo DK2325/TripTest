@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/consumer_supplier_reserve.json",
+  "title": "booking-service expects from POST /inventory/{id}/reserve",
+  "type": "object",
+  "properties": {
+    "item_id": {
+      "type": "string"
+    },
+    "units_available": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "item_id",
+    "units_available"
+  ],
+  "additionalProperties": true
+}

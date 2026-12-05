@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/consumer_wallet_movement.json",
+  "title": "booking-service expects from wallet debit/refund",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "type": {
+      "type": "string"
+    },
+    "amount": {
+      "type": "number"
+    },
+    "balance_after": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "amount",
+    "balance_after"
+  ],
+  "additionalProperties": true
+}

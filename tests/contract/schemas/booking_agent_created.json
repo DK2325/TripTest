@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/booking_agent_created.json",
+  "title": "Agent created (test hook)",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "name": {
+      "type": "string"
+    },
+    "agency_name": {
+      "type": "string"
+    },
+    "balance": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "email",
+    "name",
+    "agency_name",
+    "balance"
+  ],
+  "additionalProperties": false
+}

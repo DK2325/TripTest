@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/booking_flight_search.json",
+  "title": "Flight search page",
+  "$defs": {
+    "flight": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "flight_no": {
+          "type": "string"
+        },
+        "airline": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "destination": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "departure_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "arrival_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "departure_local": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "arrival_local": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "arrival_day_offset": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 2
+        },
+        "duration_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "price": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "currency": {
+          "const": "INR"
+        },
+        "seats_available": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "international": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "flight_no",
+        "airline",
+        "origin",
+        "destination",
+        "departure_utc",
+        "arrival_utc",
+        "departure_local",
+        "arrival_local",
+        "arrival_day_offset",
+        "duration_minutes",
+        "price",
+        "currency",
+        "seats_available",
+        "international"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "page_size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "total_pages": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/flight"
+      }
+    },
+    "return_flights": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/flight"
+      }
+    }
+  },
+  "required": [
+    "page",
+    "page_size",
+    "total",
+    "total_pages",
+    "items",
+    "return_flights"
+  ],
+  "additionalProperties": false
+}

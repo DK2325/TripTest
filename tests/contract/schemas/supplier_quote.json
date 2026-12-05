@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/supplier_quote.json",
+  "title": "Supplier quote",
+  "type": "object",
+  "properties": {
+    "item_id": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "flight",
+        "hotel"
+      ]
+    },
+    "unit_price": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "currency": {
+      "const": "INR"
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "units_available": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quoted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "item": {
+      "oneOf": [
+        {
+          "$ref": "supplier_flight.json"
+        },
+        {
+          "$ref": "supplier_hotel.json"
+        }
+      ]
+    }
+  },
+  "required": [
+    "item_id",
+    "kind",
+    "unit_price",
+    "currency",
+    "available",
+    "units_available",
+    "quoted_at",
+    "item"
+  ],
+  "additionalProperties": false
+}

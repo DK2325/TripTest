@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/supplier_hotel.json",
+  "title": "Supplier hotel",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^HT-"
+    },
+    "kind": {
+      "const": "hotel"
+    },
+    "name": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "city_name": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "stars": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "price_per_night": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "currency": {
+      "const": "INR"
+    },
+    "rooms_available": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "international": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "name",
+    "city",
+    "city_name",
+    "country",
+    "timezone",
+    "stars",
+    "price_per_night",
+    "currency",
+    "rooms_available",
+    "international"
+  ],
+  "additionalProperties": false
+}

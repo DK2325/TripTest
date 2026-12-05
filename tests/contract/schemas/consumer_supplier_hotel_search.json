@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.triptest.example/consumer_supplier_hotel_search.json",
+  "title": "booking-service expects from GET /hotels/search",
+  "$defs": {
+    "hotel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "hotel"
+        },
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "city_name": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "stars": {
+          "type": "integer"
+        },
+        "price_per_night": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "rooms_available": {
+          "type": "integer"
+        },
+        "international": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "city",
+        "city_name",
+        "country",
+        "timezone",
+        "stars",
+        "price_per_night",
+        "currency",
+        "rooms_available",
+        "international"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "type": "object",
+  "properties": {
+    "hotels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/hotel"
+      }
+    }
+  },
+  "required": [
+    "hotels"
+  ],
+  "additionalProperties": true
+}
