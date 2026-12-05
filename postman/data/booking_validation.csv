@@ -1,0 +1,10 @@
+case,adults,children,infants,international,with_passport,expected_status,expected_code
+one adult domestic,1,0,0,false,false,201,
+family of four,2,2,0,false,false,201,
+adult with infant,1,0,1,false,false,201,
+nine seated (maximum),9,0,0,false,false,201,
+ten seated,10,0,0,false,false,422,VALIDATION_ERROR
+child without adult,0,1,0,false,false,422,VALIDATION_ERROR
+two infants one adult,1,0,2,false,false,422,VALIDATION_ERROR
+international without passport,1,0,0,true,false,422,VALIDATION_ERROR
+international with passports,2,1,0,true,true,201,

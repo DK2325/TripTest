@@ -1,0 +1,15 @@
+{
+  "name": "triptest-postman",
+  "private": true,
+  "description": "Newman runner for the TripTest Postman collection",
+  "scripts": {
+    "build": "python build_collection.py",
+    "test:local": "newman run TripTest.postman_collection.json -e environments/local.postman_environment.json --reporters cli,htmlextra,junit --reporter-htmlextra-export newman/report.html --reporter-htmlextra-title \"TripTest API (Newman)\" --reporter-junit-export newman/junit.xml",
+    "test:ci": "newman run TripTest.postman_collection.json -e environments/ci.postman_environment.json --reporters cli,htmlextra,junit --reporter-htmlextra-export newman/report.html --reporter-htmlextra-title \"TripTest API (Newman, CI)\" --reporter-junit-export newman/junit.xml --color off",
+    "test:data": "newman run TripTest.postman_collection.json -e environments/local.postman_environment.json --folder \"09 Validation (data-driven)\" -d data/booking_validation.csv --reporters cli,htmlextra --reporter-htmlextra-export newman/data-report.html --reporter-htmlextra-title \"TripTest validation matrix (data-driven)\""
+  },
+  "devDependencies": {
+    "newman": "^6.2.1",
+    "newman-reporter-htmlextra": "^1.23.1"
+  }
+}

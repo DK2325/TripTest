@@ -1,0 +1,1945 @@
+{
+  "info": {
+    "_postman_id": "ae36a3bc-658a-5e3e-9ba1-d823aee42014",
+    "name": "TripTest API",
+    "description": "Agent journey against the TripTest services: setup through test hooks, auth, search, idempotent booking, fare change, date change, refund boundaries, cancellation, access control and a data-driven validation folder. Every request has its own tests; collection-level tests check response time and the error envelope on every response.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Correlate every call with the service logs.",
+          "pm.request.headers.upsert({ key: 'X-Request-ID', value: 'newman-' + pm.variables.replaceIn('{{$guid}}') });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const budget = Number(pm.environment.get('max_response_ms') || 2000);",
+          "pm.test(`[common] responds within ${budget} ms`, () => pm.expect(pm.response.responseTime).to.be.below(budget));",
+          "if (pm.response.code >= 400) {",
+          "    pm.test('[common] error uses the standard envelope', () => {",
+          "        const body = pm.response.json();",
+          "        pm.expect(body).to.have.property('error');",
+          "        pm.expect(body.error.code).to.match(/^[A-Z][A-Z0-9_]+$/);",
+          "        pm.expect(body.error.message).to.be.a('string').and.not.empty;",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "agent_email",
+      "value": ""
+    },
+    {
+      "key": "agent_password",
+      "value": ""
+    },
+    {
+      "key": "initial_balance",
+      "value": ""
+    },
+    {
+      "key": "agent_id",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "origin",
+      "value": ""
+    },
+    {
+      "key": "destination",
+      "value": ""
+    },
+    {
+      "key": "depart_at",
+      "value": ""
+    },
+    {
+      "key": "depart_date",
+      "value": ""
+    },
+    {
+      "key": "flight_id",
+      "value": ""
+    },
+    {
+      "key": "flight_price",
+      "value": ""
+    },
+    {
+      "key": "later_depart_at",
+      "value": ""
+    },
+    {
+      "key": "later_flight_id",
+      "value": ""
+    },
+    {
+      "key": "later_flight_price",
+      "value": ""
+    },
+    {
+      "key": "seed_date",
+      "value": ""
+    },
+    {
+      "key": "day_before",
+      "value": ""
+    },
+    {
+      "key": "check_in",
+      "value": ""
+    },
+    {
+      "key": "check_out",
+      "value": ""
+    },
+    {
+      "key": "booking_body",
+      "value": ""
+    },
+    {
+      "key": "changed_body",
+      "value": ""
+    },
+    {
+      "key": "stale_body",
+      "value": ""
+    },
+    {
+      "key": "idempotency_key",
+      "value": ""
+    },
+    {
+      "key": "booking_id",
+      "value": ""
+    },
+    {
+      "key": "booking_total",
+      "value": ""
+    },
+    {
+      "key": "travel_start",
+      "value": ""
+    },
+    {
+      "key": "mock_now",
+      "value": ""
+    },
+    {
+      "key": "other_token",
+      "value": ""
+    },
+    {
+      "key": "dd_origin",
+      "value": ""
+    },
+    {
+      "key": "dd_destination",
+      "value": ""
+    },
+    {
+      "key": "dd_depart_at",
+      "value": ""
+    },
+    {
+      "key": "dd_international",
+      "value": ""
+    },
+    {
+      "key": "dd_flight_id",
+      "value": ""
+    },
+    {
+      "key": "dd_flight_price",
+      "value": ""
+    },
+    {
+      "key": "dd_token",
+      "value": ""
+    },
+    {
+      "key": "dd_body",
+      "value": ""
+    },
+    {
+      "key": "dd_key",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Health",
+      "id": "fbe6ebc4-f2c8-57aa-b3fb-5bf61a0d686a",
+      "description": "All services up before anything else runs.",
+      "item": [
+        {
+          "name": "Booking service health",
+          "id": "e2a01cbe-8ee1-5883-b517-19a98a239996",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('booking-service reports ok', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql('ok');",
+                  "    pm.expect(body.service).to.eql('booking-service');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Supplier service health",
+          "id": "f60021ab-aba8-59e6-8983-72a9435755a1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('supplier-service reports ok', () => pm.expect(pm.response.json().service).to.eql('supplier-service'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{supplier_url}}/health",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 Setup",
+      "id": "e21c72cb-233d-5954-bf6e-aa3a70ea8b49",
+      "description": "Isolated test data through the test hooks: a fresh agent and two flights on a random route, so the run never collides with other runs or seeded data.",
+      "item": [
+        {
+          "name": "Create test agent",
+          "id": "304c8930-bede-5a95-8121-8d5cefbfd942",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('agent_email', `newman.${Date.now()}.${Math.floor(Math.random() * 1e6)}@agents.example.com`);",
+                  "pm.collectionVariables.set('agent_password', 'Nm!' + Math.random().toString(36).slice(2, 12));",
+                  "pm.collectionVariables.set('initial_balance', 100000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('agent id issued', () => pm.expect(body.id).to.match(/^AG/));",
+                  "pm.test('wallet opened with the requested balance', () => pm.expect(body.balance).to.eql(100000));",
+                  "pm.collectionVariables.set('agent_id', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/admin/agents",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{agent_email}}\",\n  \"name\": \"Postman Agent\",\n  \"agency_name\": \"Newman Travels\",\n  \"password\": \"{{agent_password}}\",\n  \"initial_balance\": {{initial_balance}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Create flight (outbound)",
+          "id": "a60418bf-65c8-5421-bd61-51732c64fb54",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "let origin = randomCode(), destination = randomCode();",
+                  "while (destination === origin) destination = randomCode();",
+                  "const departure = daysFromNow(10, 4);   // 04:00 UTC = 09:30 IST, same local date",
+                  "pm.collectionVariables.set('origin', origin);",
+                  "pm.collectionVariables.set('destination', destination);",
+                  "pm.collectionVariables.set('depart_at', departure.toISOString());",
+                  "pm.collectionVariables.set('depart_date', isoDate(departure));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const flight = pm.response.json();",
+                  "pm.test('flight on the requested route', () => {",
+                  "    pm.expect(flight.origin).to.eql(pm.collectionVariables.get('origin'));",
+                  "    pm.expect(flight.destination).to.eql(pm.collectionVariables.get('destination'));",
+                  "});",
+                  "pm.collectionVariables.set('flight_id', flight.id);",
+                  "pm.collectionVariables.set('flight_price', flight.price);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{supplier_api_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supplier_url}}/admin/flights",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"{{origin}}\",\n  \"destination\": \"{{destination}}\",\n  \"depart_at\": \"{{depart_at}}\",\n  \"price\": 5000,\n  \"seats\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Create flight (two days later)",
+          "id": "41f4438b-6eae-5690-93b8-a7a0de5b6bb7",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('later_depart_at', daysFromNow(12, 4).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('later_flight_id', pm.response.json().id);",
+                  "pm.collectionVariables.set('later_flight_price', pm.response.json().price);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{supplier_api_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supplier_url}}/admin/flights",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"{{origin}}\",\n  \"destination\": \"{{destination}}\",\n  \"depart_at\": \"{{later_depart_at}}\",\n  \"price\": 6200,\n  \"seats\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Auth",
+      "id": "d4664ed4-eaac-5c18-8440-c9bb4bf880f0",
+      "description": "JWT login. The token is chained into every later request through collection auth.",
+      "item": [
+        {
+          "name": "Login with wrong password",
+          "id": "e1a98b04-c575-5508-962c-fc1943c4ed83",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code INVALID_CREDENTIALS', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_CREDENTIALS'));",
+                  "pm.test('no token leaked', () => pm.expect(pm.response.text()).not.to.include('access_token'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{agent_email}}\", \"password\": \"not-the-password\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "id": "7e90c7cd-fb15-5f87-9be9-d4c8b6ff5778",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('bearer token issued', () => {",
+                  "    pm.expect(body.token_type.toLowerCase()).to.eql('bearer');",
+                  "    pm.expect(body.access_token.split('.')).to.have.lengthOf(3);",
+                  "});",
+                  "pm.test('profile belongs to the new agent', () => pm.expect(body.agent.id).to.eql(pm.collectionVariables.get('agent_id')));",
+                  "pm.collectionVariables.set('token', body.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{agent_email}}\", \"password\": \"{{agent_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Who am I",
+          "id": "df8badd5-2086-585c-9e33-c62cc54aef5d",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('same agent', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('agent_email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/auth/me",
+            "description": ""
+          }
+        },
+        {
+          "name": "Who am I without a token",
+          "id": "087a6ab9-5e90-5a86-aa5f-ccf7245a8e2c",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/auth/me",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Search",
+      "id": "550f82b6-2210-5fad-ac38-886fb7033cab",
+      "description": "Seeded network and the dedicated route.",
+      "item": [
+        {
+          "name": "Search seeded DEL-BOM",
+          "id": "ea29764b-7682-550a-bf6e-65f3da5b3ffc",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('seed_date', isoDate(daysFromNow(7, 6)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('seeded flights found', () => pm.expect(body.items).to.not.be.empty);",
+                  "pm.test('sorted by price, low to high', () => {",
+                  "    const prices = body.items.map((f) => f.price);",
+                  "    pm.expect(prices).to.eql([...prices].sort((a, b) => a - b));",
+                  "});",
+                  "pm.test('local times carry an offset', () => body.items.forEach((f) => pm.expect(f.departure_local).to.match(/\\+05:30$/)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/flights/search?origin=DEL&destination=BOM&departure_date={{seed_date}}&sort=price_asc",
+            "description": ""
+          }
+        },
+        {
+          "name": "Search the dedicated route",
+          "id": "c011caf5-c3e5-5dee-9c2c-9f3180a236ea",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('exactly the flight created in setup', () => {",
+                  "    pm.expect(body.total).to.eql(1);",
+                  "    pm.expect(body.items[0].id).to.eql(pm.collectionVariables.get('flight_id'));",
+                  "    pm.expect(body.items[0].price).to.eql(Number(pm.collectionVariables.get('flight_price')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/flights/search?origin={{origin}}&destination={{destination}}&departure_date={{depart_date}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Search with return before departure",
+          "id": "d6dd2304-d818-52d4-8643-6b65eca2e80d",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "const d = new Date(pm.collectionVariables.get('depart_date'));",
+                  "d.setUTCDate(d.getUTCDate() - 1);",
+                  "pm.collectionVariables.set('day_before', isoDate(d));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('points at return_date', () => pm.expect(pm.response.json().error.details[0].field).to.eql('return_date'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/flights/search?origin={{origin}}&destination={{destination}}&departure_date={{depart_date}}&return_date={{day_before}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Search hotels in Goa",
+          "id": "af2fac07-461a-51e4-8c5a-2fbeaff15f9d",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('check_in', isoDate(daysFromNow(20, 6)));",
+                  "pm.collectionVariables.set('check_out', isoDate(daysFromNow(23, 6)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('hotels found', () => pm.expect(body.items).to.not.be.empty);",
+                  "pm.test('three nights priced', () => body.items.forEach((h) => {",
+                  "    pm.expect(h.nights).to.eql(3);",
+                  "    pm.expect(h.total_price).to.be.closeTo(h.price_per_night * 3, 0.01);",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/hotels/search?city=GOI&check_in={{check_in}}&check_out={{check_out}}&rooms=1&adults=2",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Booking",
+      "id": "cfebbc33-b37a-5b50-8da9-c33f88ce18d0",
+      "description": "Create, replay and read a booking. Shows request chaining: the body, key and id flow from one request into the next through collection variables.",
+      "item": [
+        {
+          "name": "Create booking without Idempotency-Key",
+          "id": "22ac9bd1-875c-5e71-9062-59bd4cbe2d39",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "const travel = new Date(pm.collectionVariables.get('depart_at'));",
+                  "pm.collectionVariables.set('booking_body', JSON.stringify({",
+                  "    type: 'flight',",
+                  "    item_id: pm.collectionVariables.get('flight_id'),",
+                  "    expected_unit_price: Number(pm.collectionVariables.get('flight_price')),",
+                  "    passengers: [passenger('adult', travel, false)]",
+                  "}, null, 2));",
+                  "pm.collectionVariables.set('idempotency_key', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code IDEMPOTENCY_KEY_REQUIRED', () => pm.expect(pm.response.json().error.code).to.eql('IDEMPOTENCY_KEY_REQUIRED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bookings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{booking_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create booking",
+          "id": "834c0461-238f-5df5-8a09-615c1c2697ed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const booking = pm.response.json();",
+                  "pm.test('confirmed at the searched price', () => {",
+                  "    pm.expect(booking.status).to.eql('CONFIRMED');",
+                  "    pm.expect(booking.total_amount).to.eql(Number(pm.collectionVariables.get('flight_price')));",
+                  "});",
+                  "pm.test('id format TC + 8 hex', () => pm.expect(booking.id).to.match(/^TC[0-9A-F]{8}$/));",
+                  "pm.collectionVariables.set('booking_id', booking.id);",
+                  "pm.collectionVariables.set('booking_total', booking.total_amount);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bookings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{booking_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Replay with the same key",
+          "id": "47d9d7e6-2cc4-5131-81a3-b290faa11442",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 (replay, not a new booking)', () => pm.response.to.have.status(200));",
+                  "pm.test('Idempotent-Replayed header', () => pm.response.to.have.header('Idempotent-Replayed', 'true'));",
+                  "pm.test('same booking returned', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('booking_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bookings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{booking_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Same key, different body",
+          "id": "ae308b39-abfd-5906-9b3c-0ca4b1fd3bd6",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "const body = JSON.parse(pm.collectionVariables.get('booking_body'));",
+                  "body.passengers.push(passenger('adult', new Date(pm.collectionVariables.get('depart_at')), false));",
+                  "pm.collectionVariables.set('changed_body', JSON.stringify(body));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('code IDEMPOTENCY_KEY_REUSED', () => pm.expect(pm.response.json().error.code).to.eql('IDEMPOTENCY_KEY_REUSED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bookings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{changed_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get booking",
+          "id": "e2e64dfe-a5c8-538c-96d0-29ca74a2c91f",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const booking = pm.response.json();",
+                  "pm.test('one adult passenger', () => {",
+                  "    pm.expect(booking.passengers).to.have.lengthOf(1);",
+                  "    pm.expect(booking.passengers[0].type).to.eql('adult');",
+                  "});",
+                  "pm.test('not modified yet', () => pm.expect(booking.modification_count).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/bookings/{{booking_id}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Booking history",
+          "id": "56478a2a-de63-53b7-aef7-0a4c78311093",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('exactly one booking, ours', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.total).to.eql(1);",
+                  "    pm.expect(body.items[0].id).to.eql(pm.collectionVariables.get('booking_id'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/bookings?status=CONFIRMED",
+            "description": ""
+          }
+        },
+        {
+          "name": "Wallet charged once",
+          "id": "a0d0dd1f-0803-5a83-800a-db6a2d7e8738",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const expected = Number(pm.collectionVariables.get('initial_balance')) - Number(pm.collectionVariables.get('booking_total'));",
+                  "pm.test(`balance is ${expected} (charged once despite the replay)`, () => pm.expect(pm.response.json().balance).to.eql(expected));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/wallet",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Fare change",
+      "id": "0e202714-da1d-57cc-be36-51015f4e5196",
+      "description": "The supplier re-prices the later flight; booking at the old price is refused.",
+      "item": [
+        {
+          "name": "Supplier re-prices the later flight",
+          "id": "19d7e282-e68d-5954-b49e-d47daf8d6352",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{supplier_api_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supplier_url}}/control/behaviour",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"mode\": \"price_changed\", \"target\": \"{{later_flight_id}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Book at the old price",
+          "id": "7b05b5a3-173f-5648-ad47-5de7610e3b97",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('stale_body', JSON.stringify({",
+                  "    type: 'flight', item_id: pm.collectionVariables.get('later_flight_id'),",
+                  "    expected_unit_price: Number(pm.collectionVariables.get('later_flight_price')),",
+                  "    passengers: [passenger('adult', new Date(pm.collectionVariables.get('later_depart_at')), false)]",
+                  "}));",
+                  "pm.collectionVariables.set('idempotency_key', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "const error = pm.response.json().error;",
+                  "pm.test('code FARE_CHANGED', () => pm.expect(error.code).to.eql('FARE_CHANGED'));",
+                  "pm.test('new price is 12% higher and shown to the agent', () => {",
+                  "    const old = Number(pm.collectionVariables.get('later_flight_price'));",
+                  "    pm.expect(error.details.expected_unit_price).to.eql(old);",
+                  "    pm.expect(error.details.current_unit_price).to.be.closeTo(old * 1.12, 0.01);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bookings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{stale_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Supplier back to normal",
+          "id": "c89affcc-3f67-5b73-8dc6-4a5e755ab837",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{supplier_api_key}}"
+              }
+            ],
+            "url": "{{supplier_url}}/control/behaviour?target={{later_flight_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Change travel date",
+      "id": "ff198d55-75f4-592d-9124-bc5d3c2977f9",
+      "description": "Move the booking two days later; the fare difference is charged.",
+      "item": [
+        {
+          "name": "Move to the later flight",
+          "id": "917ba74a-6711-5e06-8923-20de5b54b775",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "const difference = Number(pm.collectionVariables.get('later_flight_price')) - Number(pm.collectionVariables.get('flight_price'));",
+                  "pm.test(`difference ${difference} charged`, () => {",
+                  "    pm.expect(result.wallet_action).to.eql('CHARGED');",
+                  "    pm.expect(result.fare_difference).to.eql(difference);",
+                  "});",
+                  "pm.test('booking now on the later flight', () => {",
+                  "    pm.expect(result.booking.item_id).to.eql(pm.collectionVariables.get('later_flight_id'));",
+                  "    pm.expect(result.booking.modification_count).to.eql(1);",
+                  "});",
+                  "pm.collectionVariables.set('booking_total', result.new_total);",
+                  "pm.collectionVariables.set('travel_start', result.booking.travel_start);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bookings/{{booking_id}}/travel-date",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"new_item_id\": \"{{later_flight_id}}\", \"expected_unit_price\": {{later_flight_price}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Difference in the ledger",
+          "id": "b94cf5c6-9c61-5699-a8fb-f6fc5c775040",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const latest = pm.response.json().items[0];",
+                  "pm.test('latest entry is the MOD1 debit', () => {",
+                  "    pm.expect(latest.type).to.eql('DEBIT');",
+                  "    pm.expect(latest.reference).to.eql(pm.collectionVariables.get('booking_id') + ':MOD1');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/wallet/transactions?booking_ref={{booking_id}}",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Cancellation",
+      "id": "ecc7b07b-eddb-50b7-b512-07b896bca62e",
+      "description": "Refund boundaries through the X-Mock-Now test clock, then a real cancel.",
+      "item": [
+        {
+          "name": "Refund preview at 72h + 1s",
+          "id": "3381dfca-b253-5361-a671-2d32442cc460",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "const start = new Date(pm.collectionVariables.get('travel_start'));",
+                  "pm.collectionVariables.set('mock_now', new Date(start.getTime() - (72 * 3600 + 1) * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('refund 100%', () => pm.expect(pm.response.json().refund_percentage).to.eql(100));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Mock-Now",
+                "value": "{{mock_now}}"
+              }
+            ],
+            "url": "{{base_url}}/bookings/{{booking_id}}/refund-preview",
+            "description": ""
+          }
+        },
+        {
+          "name": "Refund preview at exactly 72h",
+          "id": "8bb8e2d9-6bf9-548d-ae18-34b2617bedb4",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "const start = new Date(pm.collectionVariables.get('travel_start'));",
+                  "pm.collectionVariables.set('mock_now', new Date(start.getTime() - (72 * 3600 + 0) * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('refund 50%', () => pm.expect(pm.response.json().refund_percentage).to.eql(50));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Mock-Now",
+                "value": "{{mock_now}}"
+              }
+            ],
+            "url": "{{base_url}}/bookings/{{booking_id}}/refund-preview",
+            "description": ""
+          }
+        },
+        {
+          "name": "Refund preview at exactly 24h",
+          "id": "146b8648-904a-528a-84ac-6c784da6bb2b",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "const start = new Date(pm.collectionVariables.get('travel_start'));",
+                  "pm.collectionVariables.set('mock_now', new Date(start.getTime() - (24 * 3600 + 0) * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('refund 50%', () => pm.expect(pm.response.json().refund_percentage).to.eql(50));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Mock-Now",
+                "value": "{{mock_now}}"
+              }
+            ],
+            "url": "{{base_url}}/bookings/{{booking_id}}/refund-preview",
+            "description": ""
+          }
+        },
+        {
+          "name": "Refund preview at 23h59m59s",
+          "id": "3f79f523-4545-5a9b-a64a-080f6fcb48fd",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "const start = new Date(pm.collectionVariables.get('travel_start'));",
+                  "pm.collectionVariables.set('mock_now', new Date(start.getTime() - (24 * 3600 + -1) * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('refund 0%', () => pm.expect(pm.response.json().refund_percentage).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Mock-Now",
+                "value": "{{mock_now}}"
+              }
+            ],
+            "url": "{{base_url}}/bookings/{{booking_id}}/refund-preview",
+            "description": ""
+          }
+        },
+        {
+          "name": "Cancel",
+          "id": "4467cc7c-134f-5f37-b0d6-a4e8f5873153",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const booking = pm.response.json();",
+                  "pm.test('cancelled with a full refund (12 days out)', () => {",
+                  "    pm.expect(booking.status).to.eql('CANCELLED');",
+                  "    pm.expect(booking.refund_amount).to.eql(Number(pm.collectionVariables.get('booking_total')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/bookings/{{booking_id}}/cancel",
+            "description": ""
+          }
+        },
+        {
+          "name": "Cancel again",
+          "id": "9da3bd61-aac3-58ec-a6d9-f592c53d00f9",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code ALREADY_CANCELLED', () => pm.expect(pm.response.json().error.code).to.eql('ALREADY_CANCELLED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/bookings/{{booking_id}}/cancel",
+            "description": ""
+          }
+        },
+        {
+          "name": "Wallet back to the opening balance",
+          "id": "c79a54ef-a8ff-56a8-87ad-19c2cd5a6ae3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('every rupee returned', () => pm.expect(pm.response.json().balance).to.eql(Number(pm.collectionVariables.get('initial_balance'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/wallet",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Access control",
+      "id": "4e9e362f-6b64-5223-bdd2-cbc1c1c57034",
+      "description": "Another agent cannot see this booking (IDOR).",
+      "item": [
+        {
+          "name": "Login as the demo agent",
+          "id": "f511ec3a-6bf5-56ca-9ddf-6ec450ff2139",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('other_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{demo_email}}\", \"password\": \"{{demo_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Other agent reads our booking",
+          "id": "7dc63a81-70ce-530e-bdff-2706aff87958",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404, not 403 (ids cannot be probed)', () => pm.response.to.have.status(404));",
+                  "pm.test('code BOOKING_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('BOOKING_NOT_FOUND'));",
+                  "pm.test('no passenger data leaked', () => pm.expect(pm.response.text()).not.to.include('passport'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{other_token}}"
+              }
+            ],
+            "url": "{{base_url}}/bookings/{{booking_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Validation (data-driven)",
+      "id": "50368d12-4b05-5138-890f-9a47c8398ba5",
+      "description": "Self-contained: run alone with `--folder` and `-d data/booking_validation.csv`; each CSV row creates its own flight and books it.",
+      "item": [
+        {
+          "name": "Flight for this data row",
+          "id": "52a741a2-13c8-5bc9-89b5-2f244d2275f7",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "let origin = randomCode(), destination = randomCode();",
+                  "while (destination === origin) destination = randomCode();",
+                  "pm.collectionVariables.set('dd_origin', origin);",
+                  "pm.collectionVariables.set('dd_destination', destination);",
+                  "pm.collectionVariables.set('dd_depart_at', daysFromNow(15, 5).toISOString());",
+                  "pm.collectionVariables.set('dd_international', String(pm.iterationData.has('international') ? pm.iterationData.get('international') : false));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('dd_flight_id', pm.response.json().id);",
+                  "pm.collectionVariables.set('dd_flight_price', pm.response.json().price);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{supplier_api_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{supplier_url}}/admin/flights",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"{{dd_origin}}\",\n  \"destination\": \"{{dd_destination}}\",\n  \"depart_at\": \"{{dd_depart_at}}\",\n  \"price\": 3000,\n  \"seats\": 30,\n  \"international\": {{dd_international}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Agent for this data row",
+          "id": "ed435c54-3120-5b44-a08a-70dbd2dada56",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('dd_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "description": "The demo agent books here; each row uses its own flight, so rows are independent.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{demo_email}}\", \"password\": \"{{demo_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Book with the passenger mix from the row",
+          "id": "862638ff-26f7-5f89-be75-d3dba407bd97",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Shared helpers (each script runs in its own sandbox, so they are inlined).",
+                  "const randomCode = () => 'Q' + Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');",
+                  "const isoDate = (d) => d.toISOString().slice(0, 10);",
+                  "const daysFromNow = (days, hourUtc) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); d.setUTCHours(hourUtc, 0, 0, 0); return d; };",
+                  "const dob = (type, travel) => {",
+                  "    const d = new Date(travel);",
+                  "    if (type === 'adult') d.setUTCFullYear(d.getUTCFullYear() - 34);",
+                  "    if (type === 'child') d.setUTCFullYear(d.getUTCFullYear() - 6);",
+                  "    if (type === 'infant') d.setUTCDate(d.getUTCDate() - 300);",
+                  "    return isoDate(d);",
+                  "};",
+                  "const passenger = (type, travel, passport) => ({",
+                  "    type, first_name: 'Postman', last_name: type.charAt(0).toUpperCase() + type.slice(1),",
+                  "    date_of_birth: dob(type, travel), passport_number: passport ? 'P' + Math.floor(1e6 + Math.random() * 9e6) : null,",
+                  "    nationality: 'IN'",
+                  "});",
+                  "",
+                  "// Data-driven: values come from data/booking_validation.csv when run with -d,",
+                  "// otherwise the defaults below (a plain valid booking) apply.",
+                  "const row = (name, fallback) => (pm.iterationData.has(name) ? pm.iterationData.get(name) : fallback);",
+                  "const counts = { adult: Number(row('adults', 1)), child: Number(row('children', 0)), infant: Number(row('infants', 0)) };",
+                  "const withPassport = String(row('with_passport', 'false')) === 'true';",
+                  "const travel = new Date(pm.collectionVariables.get('dd_depart_at'));",
+                  "const passengers = [];",
+                  "Object.entries(counts).forEach(([type, n]) => { for (let i = 0; i < n; i++) passengers.push(passenger(type, travel, withPassport)); });",
+                  "pm.collectionVariables.set('dd_body', JSON.stringify({",
+                  "    type: 'flight', item_id: pm.collectionVariables.get('dd_flight_id'),",
+                  "    expected_unit_price: Number(pm.collectionVariables.get('dd_flight_price')), passengers",
+                  "}));",
+                  "pm.collectionVariables.set('dd_key', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const row = (name, fallback) => (pm.iterationData.has(name) ? pm.iterationData.get(name) : fallback);",
+                  "const status = Number(row('expected_status', 201));",
+                  "const code = row('expected_code', '');",
+                  "pm.test(`[${row('case', 'default')}] status ${status}`, () => pm.response.to.have.status(status));",
+                  "if (code) {",
+                  "    pm.test(`[${row('case', 'default')}] code ${code}`, () => pm.expect(pm.response.json().error.code).to.eql(code));",
+                  "} else {",
+                  "    pm.test(`[${row('case', 'default')}] booking confirmed`, () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{dd_key}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dd_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/bookings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{dd_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
