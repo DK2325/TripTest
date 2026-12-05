@@ -123,3 +123,13 @@ A full BUG_MODE run is noisy: one bug (pagination) can make unrelated tests fail
 `tools/bug_isolation.py` switches on one bug at a time (`BUGS=BUG-xx`) and runs only the tests
 marked `catches("BUG-xx")` (`pytest --bug BUG-xx`), so the detection matrix shows exactly which
 test catches which bug and why.
+
+### D23. Mocks at the network boundary, a fake for the repository
+Unit tests mock `SupplierClient` and `WalletClient` with `mocker.create_autospec`, the
+pytest-mock equivalent of Mockito's `@Mock`: stubbed returns, `side_effect` for failures,
+`assert_called_once_with` and an attached parent mock for call order. Autospec makes a call
+with the wrong signature fail, so mocks cannot drift from the real client API. The repository
+is an in-memory *fake* instead (`tests/unit/fakes.py`): the logic reads back what it wrote, and
+scripting every repository call would test the script rather than the logic. Client parsing
+is tested separately against `httpx.MockTransport`, so timeouts, 500s and truncated JSON go
+through the real response-handling code without a network.
