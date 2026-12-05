@@ -1,0 +1,32 @@
+[project]
+name = "triptest"
+version = "1.0.0"
+description = "Microservices travel booking system and its end-to-end test automation framework"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["frontend", "node_modules", "tools/ai_testgen/samples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "services"]
+addopts = "-ra --strict-markers"
+markers = [
+    "smoke: fast critical-path checks (< 30s total)",
+    "regression: full regression suite",
+    "sprint: tests for features delivered in the current sprint",
+    "api: HTTP API tests against running services",
+    "ui: Selenium browser tests",
+    "db: tests that verify MySQL rows",
+    "contract: JSON-schema contract tests between services",
+    "negative: invalid input and failure paths",
+    "unit: isolated tests with collaborators mocked",
+    "edge: edge cases and failure injection",
+    "catches(bug_id): seeded bug this test is designed to catch",
+]

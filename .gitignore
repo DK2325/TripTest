@@ -1,0 +1,30 @@
+# secrets
+.env
+*.env.local
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# node
+node_modules/
+frontend/dist/
+
+# reports and run output
+reports/
+allure-results/
+allure-report/
+performance/results/
+performance/.jmeter/
+postman/newman/
+tools/ai_testgen/drafts/
+
+# os / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
