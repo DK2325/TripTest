@@ -56,19 +56,18 @@ def create_app(
         started = time.perf_counter()
         try:
             response = await call_next(request)
+            response.headers[REQUEST_ID_HEADER] = request_id
+            if request.url.path != "/health":
+                access_log.info(
+                    "%s %s -> %s (%.0f ms)",
+                    request.method,
+                    request.url.path,
+                    response.status_code,
+                    (time.perf_counter() - started) * 1000,
+                )
+            return response
         finally:
             request_id_var.reset(token)
-        elapsed_ms = (time.perf_counter() - started) * 1000
-        response.headers[REQUEST_ID_HEADER] = request_id
-        access_log.info(
-            "%s %s -> %s (%.0f ms) rid=%s",
-            request.method,
-            request.url.path,
-            response.status_code,
-            elapsed_ms,
-            request_id,
-        )
-        return response
 
     @app.get("/health", tags=["ops"])
     def health() -> dict[str, object]:
