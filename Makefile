@@ -94,7 +94,10 @@ perf-soak:
 	$(PY) performance/run_jmeter.py soak
 
 perf-slow:
-	$(PY) performance/run_jmeter.py slow
+	$(PY) performance/run_jmeter.py slow_supplier
+
+perf-smoke:  ## 20-second JMeter run: proves the plan works
+	$(PY) performance/run_jmeter.py smoke
 
 # ---------------------------------------------------------------- reports & tools
 allure:  ## open the Allure report (needs allure CLI)
