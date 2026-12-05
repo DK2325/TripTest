@@ -4,6 +4,7 @@ Opens a short-lived connection per query: simple, and safe under pytest-xdist (n
 shared between workers). Every service has its own database; helpers name the one they read.
 """
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from decimal import Decimal
@@ -57,7 +58,10 @@ class Database:
 
     # ---------------------------------------------------------------- booking_db
     def booking(self, booking_id: str) -> dict[str, Any] | None:
-        return self.one(BOOKING_DB, "SELECT * FROM bookings WHERE id = %s", (booking_id,))
+        row = self.one(BOOKING_DB, "SELECT * FROM bookings WHERE id = %s", (booking_id,))
+        if row and isinstance(row.get("details"), str):
+            row["details"] = json.loads(row["details"])  # PyMySQL returns JSON columns as text
+        return row
 
     def bookings_for_agent(self, agent_id: str) -> list[dict[str, Any]]:
         return self.query(

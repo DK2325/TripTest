@@ -1,8 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Integer, Numeric, String, UniqueConstraint, func
+from sqlalchemy import Integer, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from common.db import PreciseDateTime
 
 
 class Base(DeclarativeBase):
@@ -15,7 +17,7 @@ class Wallet(Base):
     agent_id: Mapped[str] = mapped_column(String(20), primary_key=True)
     balance: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String(3), default="INR")
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(PreciseDateTime, server_default=func.now(6))
 
 
 class LedgerEntry(Base):
@@ -33,4 +35,4 @@ class LedgerEntry(Base):
     reference: Mapped[str] = mapped_column(String(80))
     booking_ref: Mapped[str | None] = mapped_column(String(40), index=True, nullable=True)
     description: Mapped[str] = mapped_column(String(200), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(PreciseDateTime, server_default=func.now(6))

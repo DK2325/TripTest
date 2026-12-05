@@ -14,6 +14,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from common.db import PreciseDateTime
+
 
 class Base(DeclarativeBase):
     pass
@@ -27,7 +29,7 @@ class Agent(Base):
     name: Mapped[str] = mapped_column(String(80))
     agency_name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(200))
-    created_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(PreciseDateTime)
 
 
 class BookingStatus:
@@ -60,9 +62,9 @@ class Booking(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSON)
     idempotency_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
     request_hash: Mapped[str] = mapped_column(String(64))
-    created_at: Mapped[datetime] = mapped_column(DateTime)
-    updated_at: Mapped[datetime] = mapped_column(DateTime)
-    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(PreciseDateTime)
+    updated_at: Mapped[datetime] = mapped_column(PreciseDateTime)
+    cancelled_at: Mapped[datetime | None] = mapped_column(PreciseDateTime, nullable=True)
 
     passengers: Mapped[list["Passenger"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan", lazy="selectin"

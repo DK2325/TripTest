@@ -4,10 +4,14 @@ import logging
 import time
 from collections.abc import Iterator
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import DateTime, Engine, create_engine, text
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Session, sessionmaker
 
 log = logging.getLogger("db")
+
+# MySQL DATETIME drops fractions of a second; ordering "newest first" needs microseconds.
+PreciseDateTime = DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql")
 
 
 def make_engine(url: str) -> Engine:
